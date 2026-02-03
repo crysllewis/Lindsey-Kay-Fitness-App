@@ -243,6 +243,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingTop: Spacing.lg,
+    borderRadius: BorderRadius.md,
     shadowColor: BrandColors.hotPink,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.5,
