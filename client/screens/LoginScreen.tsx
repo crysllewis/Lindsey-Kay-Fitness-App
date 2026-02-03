@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     width: "100%",
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: Spacing["2xl"],
+    paddingTop: Spacing.lg,
     shadowColor: BrandColors.hotPink,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.5,
