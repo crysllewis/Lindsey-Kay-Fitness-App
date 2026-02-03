@@ -7,7 +7,6 @@ import {
   RefreshControl,
   TextInput,
   Linking,
-  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -21,7 +20,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
 
 interface Client {
   id: string;
@@ -45,7 +44,7 @@ function ClientCard({
     <Animated.View entering={FadeInDown.delay(index * 80).duration(400)}>
       <Card style={styles.clientCard}>
         <View style={styles.clientInfo}>
-          <View style={[styles.avatar, { backgroundColor: theme.primary + "20" }]}>
+          <View style={[styles.avatar, { backgroundColor: BrandColors.pink20 }]}>
             <ThemedText type="h4" style={{ color: theme.primary }}>
               {item.name.charAt(0).toUpperCase()}
             </ThemedText>
@@ -67,7 +66,7 @@ function ClientCard({
           }}
           testID={`button-contact-${item.id}`}
         >
-          <Feather name="mail" size={18} color="#FFFFFF" />
+          <Feather name="mail" size={18} color={BrandColors.creamWhite} />
         </Pressable>
       </Card>
     </Animated.View>
@@ -79,10 +78,10 @@ function EmptyState() {
 
   return (
     <View style={styles.emptyContainer}>
-      <View style={[styles.emptyIcon, { backgroundColor: theme.backgroundSecondary }]}>
-        <Feather name="users" size={48} color={theme.textSecondary} />
+      <View style={[styles.emptyIcon, { backgroundColor: BrandColors.pink10 }]}>
+        <Feather name="users" size={48} color={theme.primary} />
       </View>
-      <ThemedText type="h4" style={styles.emptyTitle}>
+      <ThemedText type="h3" style={styles.emptyTitle}>
         No Clients Yet
       </ThemedText>
       <ThemedText
@@ -99,7 +98,7 @@ export default function TrainerClientsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -139,10 +138,13 @@ export default function TrainerClientsScreen() {
         <View
           style={[
             styles.searchInputContainer,
-            { backgroundColor: theme.backgroundSecondary },
+            { 
+              backgroundColor: theme.backgroundDefault,
+              borderColor: isDark ? BrandColors.pink20 : theme.border,
+            },
           ]}
         >
-          <Feather name="search" size={18} color={theme.textSecondary} />
+          <Feather name="search" size={18} color={theme.primary} />
           <TextInput
             style={[styles.searchInput, { color: theme.text }]}
             placeholder="Search clients..."
@@ -199,11 +201,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     height: 44,
     borderRadius: BorderRadius.sm,
+    borderWidth: 1,
     gap: Spacing.sm,
   },
   searchInput: {
     flex: 1,
     fontSize: 16,
+    fontFamily: "Outfit_400Regular",
   },
   list: {
     flex: 1,

@@ -14,7 +14,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 interface MenuItemProps {
@@ -26,14 +26,18 @@ interface MenuItemProps {
 }
 
 function MenuItem({ icon, label, onPress, color, showChevron = true }: MenuItemProps) {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const textColor = color || theme.text;
 
   return (
     <Pressable
       style={({ pressed }) => [
         styles.menuItem,
-        { backgroundColor: pressed ? theme.backgroundSecondary : "transparent" },
+        { 
+          backgroundColor: pressed 
+            ? (isDark ? BrandColors.pink10 : theme.backgroundSecondary) 
+            : "transparent" 
+        },
       ]}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -41,7 +45,7 @@ function MenuItem({ icon, label, onPress, color, showChevron = true }: MenuItemP
       }}
     >
       <View style={styles.menuItemLeft}>
-        <Feather name={icon} size={20} color={textColor} />
+        <Feather name={icon} size={20} color={color || theme.primary} />
         <ThemedText type="body" style={{ color: textColor }}>
           {label}
         </ThemedText>
@@ -57,7 +61,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const { user, logout } = useAuth();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
@@ -93,12 +97,14 @@ export default function ProfileScreen() {
     >
       <Animated.View entering={FadeInDown.duration(400)}>
         <View style={styles.profileHeader}>
-          <View style={[styles.avatar, { backgroundColor: theme.primary + "20" }]}>
-            <ThemedText type="h1" style={{ color: theme.primary }}>
-              {user?.name?.charAt(0).toUpperCase() || "U"}
-            </ThemedText>
+          <View style={[styles.avatarGlow, { shadowColor: BrandColors.hotPink }]}>
+            <View style={[styles.avatar, { backgroundColor: BrandColors.pink20 }]}>
+              <ThemedText type="hero" style={{ color: theme.primary }}>
+                {user?.name?.charAt(0).toUpperCase() || "U"}
+              </ThemedText>
+            </View>
           </View>
-          <ThemedText type="h3" style={styles.name}>
+          <ThemedText type="h2" style={styles.name}>
             {user?.name || "User"}
           </ThemedText>
           <View
@@ -106,7 +112,9 @@ export default function ProfileScreen() {
               styles.roleBadge,
               {
                 backgroundColor:
-                  user?.role === "trainer" ? theme.primary + "20" : theme.success + "20",
+                  user?.role === "trainer" ? BrandColors.pink20 : theme.success + "20",
+                borderColor:
+                  user?.role === "trainer" ? theme.primary : theme.success,
               },
             ]}
           >
@@ -128,7 +136,7 @@ export default function ProfileScreen() {
         <Card style={styles.menuCard}>
           <ThemedText
             type="small"
-            style={[styles.sectionTitle, { color: theme.textSecondary }]}
+            style={[styles.sectionTitle, { color: theme.primary }]}
           >
             Account
           </ThemedText>
@@ -150,7 +158,7 @@ export default function ProfileScreen() {
           <Card style={styles.menuCard}>
             <ThemedText
               type="small"
-              style={[styles.sectionTitle, { color: theme.textSecondary }]}
+              style={[styles.sectionTitle, { color: theme.primary }]}
             >
               Trainer Settings
             </ThemedText>
@@ -167,7 +175,7 @@ export default function ProfileScreen() {
         <Card style={styles.menuCard}>
           <ThemedText
             type="small"
-            style={[styles.sectionTitle, { color: theme.textSecondary }]}
+            style={[styles.sectionTitle, { color: theme.primary }]}
           >
             Support
           </ThemedText>
@@ -211,6 +219,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: Spacing.xl,
   },
+  avatarGlow: {
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4,
+    shadowRadius: 20,
+  },
   avatar: {
     width: 100,
     height: 100,
@@ -226,6 +239,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.full,
+    borderWidth: 1,
   },
   menuCard: {
     padding: 0,
@@ -237,7 +251,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.sm,
     fontWeight: "600",
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 1,
   },
   menuItem: {
     flexDirection: "row",

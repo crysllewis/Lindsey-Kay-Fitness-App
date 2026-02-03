@@ -21,7 +21,7 @@ import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest } from "@/lib/query-client";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
 
 interface Session {
   id: string;
@@ -64,7 +64,7 @@ function SessionCard({
       <Card style={[styles.sessionCard, isPast && { opacity: 0.6 }]}>
         <View style={styles.sessionInfo}>
           <View style={styles.dateContainer}>
-            <View style={[styles.calendarIcon, { backgroundColor: theme.primary + "15" }]}>
+            <View style={[styles.calendarIcon, { backgroundColor: BrandColors.pink20 }]}>
               <Feather name="calendar" size={20} color={theme.primary} />
             </View>
             <View>
@@ -77,7 +77,7 @@ function SessionCard({
             </View>
           </View>
           <View style={styles.trainerInfo}>
-            <Feather name="user" size={14} color={theme.textSecondary} />
+            <Feather name="user" size={14} color={theme.primary} />
             <ThemedText type="small" style={{ color: theme.textSecondary }}>
               with {item.trainerName}
             </ThemedText>
@@ -112,7 +112,7 @@ function EmptyState() {
         style={styles.emptyImage}
         resizeMode="contain"
       />
-      <ThemedText type="h4" style={styles.emptyTitle}>
+      <ThemedText type="h3" style={styles.emptyTitle}>
         No Sessions Booked
       </ThemedText>
       <ThemedText

@@ -22,7 +22,7 @@ import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest } from "@/lib/query-client";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
 
 const DAYS = [
   { value: 0, label: "Sunday" },
@@ -45,7 +45,7 @@ function formatHour(hour: number): string {
 export default function AddAvailabilityScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const { user } = useAuth();
   const navigation = useNavigation();
   const queryClient = useQueryClient();
@@ -127,7 +127,7 @@ export default function AddAvailabilityScreen() {
                         : theme.backgroundSecondary,
                       borderColor: selectedDays.includes(day.value)
                         ? theme.primary
-                        : theme.border,
+                        : isDark ? BrandColors.pink20 : theme.border,
                     },
                   ]}
                   onPress={() => toggleDay(day.value)}
@@ -136,7 +136,7 @@ export default function AddAvailabilityScreen() {
                   <ThemedText
                     type="small"
                     style={{
-                      color: selectedDays.includes(day.value) ? "#FFFFFF" : theme.text,
+                      color: selectedDays.includes(day.value) ? BrandColors.creamWhite : theme.text,
                       fontWeight: "600",
                     }}
                   >
@@ -155,7 +155,7 @@ export default function AddAvailabilityScreen() {
             </ThemedText>
 
             <View style={styles.timeRow}>
-              <ThemedText type="body">Start Time</ThemedText>
+              <ThemedText type="body" style={{ color: theme.primary }}>Start Time</ThemedText>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -169,6 +169,7 @@ export default function AddAvailabilityScreen() {
                       {
                         backgroundColor:
                           startHour === hour ? theme.primary : theme.backgroundSecondary,
+                        borderColor: startHour === hour ? theme.primary : isDark ? BrandColors.pink20 : theme.border,
                       },
                     ]}
                     onPress={() => {
@@ -179,7 +180,7 @@ export default function AddAvailabilityScreen() {
                     <ThemedText
                       type="small"
                       style={{
-                        color: startHour === hour ? "#FFFFFF" : theme.text,
+                        color: startHour === hour ? BrandColors.creamWhite : theme.text,
                         fontWeight: "500",
                       }}
                     >
@@ -190,8 +191,8 @@ export default function AddAvailabilityScreen() {
               </ScrollView>
             </View>
 
-            <View style={[styles.timeRow, { borderTopColor: theme.border }]}>
-              <ThemedText type="body">End Time</ThemedText>
+            <View style={[styles.timeRow, { borderTopColor: isDark ? BrandColors.pink20 : theme.border }]}>
+              <ThemedText type="body" style={{ color: theme.primary }}>End Time</ThemedText>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -205,6 +206,7 @@ export default function AddAvailabilityScreen() {
                       {
                         backgroundColor:
                           endHour === hour ? theme.primary : theme.backgroundSecondary,
+                        borderColor: endHour === hour ? theme.primary : isDark ? BrandColors.pink20 : theme.border,
                       },
                     ]}
                     onPress={() => {
@@ -215,7 +217,7 @@ export default function AddAvailabilityScreen() {
                     <ThemedText
                       type="small"
                       style={{
-                        color: endHour === hour ? "#FFFFFF" : theme.text,
+                        color: endHour === hour ? BrandColors.creamWhite : theme.text,
                         fontWeight: "500",
                       }}
                     >
@@ -242,6 +244,7 @@ export default function AddAvailabilityScreen() {
                     {
                       backgroundColor:
                         maxClients === num ? theme.primary : theme.backgroundSecondary,
+                      borderColor: maxClients === num ? theme.primary : isDark ? BrandColors.pink20 : theme.border,
                     },
                   ]}
                   onPress={() => {
@@ -253,7 +256,7 @@ export default function AddAvailabilityScreen() {
                   <ThemedText
                     type="body"
                     style={{
-                      color: maxClients === num ? "#FFFFFF" : theme.text,
+                      color: maxClients === num ? BrandColors.creamWhite : theme.text,
                       fontWeight: "600",
                     }}
                   >
@@ -272,7 +275,7 @@ export default function AddAvailabilityScreen() {
             style={styles.saveButton}
           >
             {createMutation.isPending ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
+              <ActivityIndicator color={BrandColors.creamWhite} size="small" />
             ) : (
               "Save Availability"
             )}
@@ -322,6 +325,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.xs,
+    borderWidth: 1,
   },
   clientsRow: {
     flexDirection: "row",
@@ -333,6 +337,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xs,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
   },
   saveButton: {
     marginTop: Spacing.md,

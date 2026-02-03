@@ -9,13 +9,14 @@ import Animated, {
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { BorderRadius, Spacing } from "@/constants/theme";
+import { BorderRadius, Spacing, BrandColors } from "@/constants/theme";
 
 interface ButtonProps {
   onPress?: () => void;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
+  variant?: "primary" | "outline";
 }
 
 const springConfig: WithSpringConfig = {
@@ -33,6 +34,7 @@ export function Button({
   children,
   style,
   disabled = false,
+  variant = "primary",
 }: ButtonProps) {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
@@ -43,7 +45,7 @@ export function Button({
 
   const handlePressIn = () => {
     if (!disabled) {
-      scale.value = withSpring(0.98, springConfig);
+      scale.value = withSpring(0.96, springConfig);
     }
   };
 
@@ -52,6 +54,8 @@ export function Button({
       scale.value = withSpring(1, springConfig);
     }
   };
+
+  const isPrimary = variant === "primary";
 
   return (
     <AnimatedPressable
@@ -62,7 +66,9 @@ export function Button({
       style={[
         styles.button,
         {
-          backgroundColor: theme.link,
+          backgroundColor: isPrimary ? theme.primary : "transparent",
+          borderColor: theme.primary,
+          borderWidth: isPrimary ? 0 : 2,
           opacity: disabled ? 0.5 : 1,
         },
         style,
@@ -71,7 +77,10 @@ export function Button({
     >
       <ThemedText
         type="body"
-        style={[styles.buttonText, { color: theme.buttonText }]}
+        style={[
+          styles.buttonText,
+          { color: isPrimary ? BrandColors.creamWhite : theme.primary },
+        ]}
       >
         {children}
       </ThemedText>
@@ -82,11 +91,12 @@ export function Button({
 const styles = StyleSheet.create({
   button: {
     height: Spacing.buttonHeight,
-    borderRadius: BorderRadius.full,
+    borderRadius: BorderRadius.sm,
     alignItems: "center",
     justifyContent: "center",
   },
   buttonText: {
     fontWeight: "600",
+    fontFamily: "Outfit_600SemiBold",
   },
 });

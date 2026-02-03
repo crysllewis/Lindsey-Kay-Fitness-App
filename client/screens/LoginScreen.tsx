@@ -20,7 +20,7 @@ import { ThemedView } from "@/components/ThemedView";
 import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
 
 type Mode = "login" | "register";
 type UserRole = "trainer" | "client";
@@ -66,74 +66,81 @@ export default function LoginScreen() {
 
   return (
     <ThemedView style={[styles.container, { paddingTop: insets.top + Spacing["3xl"] }]}>
+      <View style={[styles.glowBackground, { backgroundColor: BrandColors.pink10 }]} />
+      
       <Animated.View entering={FadeInUp.duration(600)} style={styles.logoContainer}>
-        <Image
-          source={require("../../assets/images/icon.png")}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-        <ThemedText type="h2" style={styles.title}>
+        <View style={styles.logoGlow}>
+          <Image
+            source={require("../../assets/images/icon.png")}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+        </View>
+        <ThemedText type="h1" style={styles.title}>
           Lindsey Kay Fitness
         </ThemedText>
-        <ThemedText type="small" style={[styles.subtitle, { color: theme.textSecondary }]}>
+        <ThemedText type="body" style={[styles.subtitle, { color: theme.textSecondary }]}>
           {mode === "login" ? "Welcome back!" : "Create your account"}
         </ThemedText>
       </Animated.View>
 
       <Animated.View entering={FadeInDown.delay(200).duration(600)} style={styles.formContainer}>
         {mode === "register" ? (
+          <View style={[styles.inputWrapper, { borderColor: BrandColors.pink30 }]}>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.backgroundDefault,
+                  color: theme.text,
+                },
+              ]}
+              placeholder="Full Name"
+              placeholderTextColor={theme.textSecondary}
+              value={name}
+              onChangeText={setName}
+              autoCapitalize="words"
+              testID="input-name"
+            />
+          </View>
+        ) : null}
+
+        <View style={[styles.inputWrapper, { borderColor: BrandColors.pink30 }]}>
           <TextInput
             style={[
               styles.input,
               {
-                backgroundColor: theme.backgroundSecondary,
+                backgroundColor: theme.backgroundDefault,
                 color: theme.text,
-                borderColor: theme.border,
               },
             ]}
-            placeholder="Full Name"
+            placeholder="Email"
             placeholderTextColor={theme.textSecondary}
-            value={name}
-            onChangeText={setName}
-            autoCapitalize="words"
-            testID="input-name"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            testID="input-email"
           />
-        ) : null}
+        </View>
 
-        <TextInput
-          style={[
-            styles.input,
-            {
-              backgroundColor: theme.backgroundSecondary,
-              color: theme.text,
-              borderColor: theme.border,
-            },
-          ]}
-          placeholder="Email"
-          placeholderTextColor={theme.textSecondary}
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          testID="input-email"
-        />
-
-        <TextInput
-          style={[
-            styles.input,
-            {
-              backgroundColor: theme.backgroundSecondary,
-              color: theme.text,
-              borderColor: theme.border,
-            },
-          ]}
-          placeholder="Password"
-          placeholderTextColor={theme.textSecondary}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          testID="input-password"
-        />
+        <View style={[styles.inputWrapper, { borderColor: BrandColors.pink30 }]}>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: theme.backgroundDefault,
+                color: theme.text,
+              },
+            ]}
+            placeholder="Password"
+            placeholderTextColor={theme.textSecondary}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            testID="input-password"
+          />
+        </View>
 
         {mode === "register" ? (
           <View style={styles.roleContainer}>
@@ -146,8 +153,8 @@ export default function LoginScreen() {
                   styles.roleButton,
                   {
                     backgroundColor:
-                      role === "client" ? theme.primary : theme.backgroundSecondary,
-                    borderColor: role === "client" ? theme.primary : theme.border,
+                      role === "client" ? theme.primary : theme.backgroundDefault,
+                    borderColor: role === "client" ? theme.primary : BrandColors.pink30,
                   },
                 ]}
                 onPress={() => {
@@ -158,7 +165,10 @@ export default function LoginScreen() {
               >
                 <ThemedText
                   type="small"
-                  style={{ color: role === "client" ? "#FFFFFF" : theme.text }}
+                  style={{ 
+                    color: role === "client" ? BrandColors.creamWhite : theme.text,
+                    fontWeight: "600",
+                  }}
                 >
                   Client
                 </ThemedText>
@@ -168,8 +178,8 @@ export default function LoginScreen() {
                   styles.roleButton,
                   {
                     backgroundColor:
-                      role === "trainer" ? theme.primary : theme.backgroundSecondary,
-                    borderColor: role === "trainer" ? theme.primary : theme.border,
+                      role === "trainer" ? theme.primary : theme.backgroundDefault,
+                    borderColor: role === "trainer" ? theme.primary : BrandColors.pink30,
                   },
                 ]}
                 onPress={() => {
@@ -180,7 +190,10 @@ export default function LoginScreen() {
               >
                 <ThemedText
                   type="small"
-                  style={{ color: role === "trainer" ? "#FFFFFF" : theme.text }}
+                  style={{ 
+                    color: role === "trainer" ? BrandColors.creamWhite : theme.text,
+                    fontWeight: "600",
+                  }}
                 >
                   Trainer
                 </ThemedText>
@@ -191,7 +204,7 @@ export default function LoginScreen() {
 
         <Button onPress={handleSubmit} disabled={isLoading} style={styles.submitButton}>
           {isLoading ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
+            <ActivityIndicator color={BrandColors.creamWhite} size="small" />
           ) : mode === "login" ? (
             "Sign In"
           ) : (
@@ -215,13 +228,28 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.xl,
   },
+  glowBackground: {
+    position: "absolute",
+    top: -100,
+    left: -100,
+    right: -100,
+    height: 400,
+    borderRadius: 200,
+    opacity: 0.5,
+  },
   logoContainer: {
     alignItems: "center",
     marginBottom: Spacing["4xl"],
   },
+  logoGlow: {
+    shadowColor: BrandColors.hotPink,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.5,
+    shadowRadius: 30,
+  },
   logo: {
-    width: 100,
-    height: 100,
+    width: 120,
+    height: 120,
     marginBottom: Spacing.lg,
   },
   title: {
@@ -234,12 +262,16 @@ const styles = StyleSheet.create({
   formContainer: {
     gap: Spacing.lg,
   },
+  inputWrapper: {
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
   input: {
     height: Spacing.inputHeight,
-    borderRadius: BorderRadius.sm,
     paddingHorizontal: Spacing.lg,
     fontSize: 16,
-    borderWidth: 1,
+    fontFamily: "Outfit_400Regular",
   },
   roleContainer: {
     gap: Spacing.sm,

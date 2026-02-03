@@ -21,10 +21,8 @@ import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
-
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 interface TimeSlot {
   id: string;
@@ -46,24 +44,26 @@ function formatHour(hour: number): string {
 }
 
 function ScheduleCard({ item, index }: { item: DaySchedule; index: number }) {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
 
   return (
     <Animated.View entering={FadeInDown.delay(index * 100).duration(400)}>
       <Card style={styles.dayCard}>
         <View style={styles.dayHeader}>
           <ThemedText type="h4">{item.dayName}</ThemedText>
-          <ThemedText type="small" style={{ color: theme.textSecondary }}>
-            {item.slots.length} {item.slots.length === 1 ? "slot" : "slots"}
-          </ThemedText>
+          <View style={[styles.slotCountBadge, { backgroundColor: BrandColors.pink20 }]}>
+            <ThemedText type="small" style={{ color: theme.primary, fontWeight: "600" }}>
+              {item.slots.length} {item.slots.length === 1 ? "slot" : "slots"}
+            </ThemedText>
+          </View>
         </View>
         {item.slots.map((slot) => (
           <View
             key={slot.id}
-            style={[styles.slotRow, { borderTopColor: theme.border }]}
+            style={[styles.slotRow, { borderTopColor: isDark ? BrandColors.pink20 : theme.border }]}
           >
             <View style={styles.slotTime}>
-              <Feather name="clock" size={14} color={theme.textSecondary} />
+              <Feather name="clock" size={14} color={theme.primary} />
               <ThemedText type="body" style={styles.slotTimeText}>
                 {formatHour(slot.hour)}
               </ThemedText>
@@ -85,8 +85,8 @@ function ScheduleCard({ item, index }: { item: DaySchedule; index: number }) {
                   {
                     backgroundColor:
                       slot.clients.length >= slot.maxClients
-                        ? theme.error + "20"
-                        : theme.success + "20",
+                        ? theme.error + "30"
+                        : theme.success + "30",
                   },
                 ]}
               >
@@ -97,7 +97,7 @@ function ScheduleCard({ item, index }: { item: DaySchedule; index: number }) {
                       slot.clients.length >= slot.maxClients
                         ? theme.error
                         : theme.success,
-                    fontWeight: "600",
+                    fontWeight: "700",
                   }}
                 >
                   {slot.clients.length}/{slot.maxClients}
@@ -122,7 +122,7 @@ function EmptyState() {
         style={styles.emptyImage}
         resizeMode="contain"
       />
-      <ThemedText type="h4" style={styles.emptyTitle}>
+      <ThemedText type="h3" style={styles.emptyTitle}>
         No Availability Set
       </ThemedText>
       <ThemedText
@@ -138,8 +138,8 @@ function EmptyState() {
           navigation.navigate("AddAvailability");
         }}
       >
-        <Feather name="plus" size={20} color="#FFFFFF" />
-        <ThemedText type="body" style={{ color: "#FFFFFF", fontWeight: "600" }}>
+        <Feather name="plus" size={20} color={BrandColors.creamWhite} />
+        <ThemedText type="body" style={{ color: BrandColors.creamWhite, fontWeight: "600" }}>
           Add Availability
         </ThemedText>
       </Pressable>
@@ -213,6 +213,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: Spacing.md,
   },
+  slotCountBadge: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
+  },
   slotRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -269,6 +274,6 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.full,
+    borderRadius: BorderRadius.sm,
   },
 });

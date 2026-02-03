@@ -14,7 +14,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E63946",
+        "backgroundColor": "#0d0207",
         "foregroundImage": "./assets/images/icon.png"
       },
       "edgeToEdgeEnabled": true,
@@ -32,9 +32,9 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#E63946",
+          "backgroundColor": "#0d0207",
           "dark": {
-            "backgroundColor": "#1A1A1A"
+            "backgroundColor": "#0d0207"
           }
         }
       ],

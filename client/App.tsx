@@ -8,14 +8,15 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import {
   useFonts,
-  Montserrat_400Regular,
-  Montserrat_600SemiBold,
-  Montserrat_700Bold,
-} from "@expo-google-fonts/montserrat";
+  Outfit_400Regular,
+  Outfit_500Medium,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+} from "@expo-google-fonts/outfit";
 import {
-  Inter_400Regular,
-  Inter_500Medium,
-} from "@expo-google-fonts/inter";
+  ZillaSlabHighlight_400Regular,
+  ZillaSlabHighlight_700Bold,
+} from "@expo-google-fonts/zilla-slab-highlight";
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
@@ -28,11 +29,12 @@ SplashScreen.preventAutoHideAsync();
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
-    Montserrat_400Regular,
-    Montserrat_600SemiBold,
-    Montserrat_700Bold,
-    Inter_400Regular,
-    Inter_500Medium,
+    Outfit_400Regular,
+    Outfit_500Medium,
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    ZillaSlabHighlight_400Regular,
+    ZillaSlabHighlight_700Bold,
   });
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export default function App() {
                 <NavigationContainer>
                   <RootStackNavigator />
                 </NavigationContainer>
-                <StatusBar style="auto" />
+                <StatusBar style="light" />
               </KeyboardProvider>
             </GestureHandlerRootView>
           </SafeAreaProvider>

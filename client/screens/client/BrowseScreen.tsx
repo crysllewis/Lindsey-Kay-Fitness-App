@@ -22,7 +22,7 @@ import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest } from "@/lib/query-client";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -70,7 +70,7 @@ function SlotCard({
       <Card style={styles.slotCard}>
         <View style={styles.slotHeader}>
           <View style={styles.dateInfo}>
-            <View style={[styles.dateIcon, { backgroundColor: theme.primary + "15" }]}>
+            <View style={[styles.dateIcon, { backgroundColor: BrandColors.pink20 }]}>
               <Feather name="calendar" size={18} color={theme.primary} />
             </View>
             <View>
@@ -87,7 +87,7 @@ function SlotCard({
               styles.spotsBadge,
               {
                 backgroundColor:
-                  item.spotsLeft <= 1 ? theme.error + "20" : theme.success + "20",
+                  item.spotsLeft <= 1 ? theme.error + "30" : theme.success + "30",
               },
             ]}
           >
@@ -102,9 +102,9 @@ function SlotCard({
             </ThemedText>
           </View>
         </View>
-        <View style={[styles.slotFooter, { borderTopColor: theme.border }]}>
+        <View style={[styles.slotFooter, { borderTopColor: BrandColors.pink20 }]}>
           <View style={styles.trainerRow}>
-            <Feather name="user" size={14} color={theme.textSecondary} />
+            <Feather name="user" size={14} color={theme.primary} />
             <ThemedText type="small" style={{ color: theme.textSecondary }}>
               {item.trainerName}
             </ThemedText>
@@ -124,7 +124,7 @@ function SlotCard({
             disabled={isBooking}
             testID={`button-book-${item.id}`}
           >
-            <ThemedText type="small" style={{ color: "#FFFFFF", fontWeight: "600" }}>
+            <ThemedText type="small" style={{ color: BrandColors.creamWhite, fontWeight: "600" }}>
               Book
             </ThemedText>
           </Pressable>
@@ -144,7 +144,7 @@ function EmptyState() {
         style={styles.emptyImage}
         resizeMode="contain"
       />
-      <ThemedText type="h4" style={styles.emptyTitle}>
+      <ThemedText type="h3" style={styles.emptyTitle}>
         No Open Slots
       </ThemedText>
       <ThemedText
@@ -161,7 +161,7 @@ export default function BrowseScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
@@ -241,7 +241,8 @@ export default function BrowseScreen() {
               styles.filterChip,
               {
                 backgroundColor:
-                  selectedDay === null ? theme.primary : theme.backgroundSecondary,
+                  selectedDay === null ? theme.primary : theme.backgroundDefault,
+                borderColor: selectedDay === null ? theme.primary : isDark ? BrandColors.pink20 : theme.border,
               },
             ]}
             onPress={() => {
@@ -252,7 +253,7 @@ export default function BrowseScreen() {
             <ThemedText
               type="small"
               style={{
-                color: selectedDay === null ? "#FFFFFF" : theme.text,
+                color: selectedDay === null ? BrandColors.creamWhite : theme.text,
                 fontWeight: "600",
               }}
             >
@@ -266,7 +267,8 @@ export default function BrowseScreen() {
                 styles.filterChip,
                 {
                   backgroundColor:
-                    selectedDay === index ? theme.primary : theme.backgroundSecondary,
+                    selectedDay === index ? theme.primary : theme.backgroundDefault,
+                  borderColor: selectedDay === index ? theme.primary : isDark ? BrandColors.pink20 : theme.border,
                 },
               ]}
               onPress={() => {
@@ -277,7 +279,7 @@ export default function BrowseScreen() {
               <ThemedText
                 type="small"
                 style={{
-                  color: selectedDay === index ? "#FFFFFF" : theme.text,
+                  color: selectedDay === index ? BrandColors.creamWhite : theme.text,
                   fontWeight: "600",
                 }}
               >
@@ -334,6 +336,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.full,
+    borderWidth: 1,
   },
   list: {
     flex: 1,
@@ -383,7 +386,7 @@ const styles = StyleSheet.create({
   bookButton: {
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.full,
+    borderRadius: BorderRadius.sm,
   },
   emptyContainer: {
     flex: 1,
