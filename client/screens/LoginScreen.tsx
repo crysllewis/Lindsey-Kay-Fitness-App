@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   subtitle: {
-    marginTop: Spacing.sm,
+    marginTop: Spacing["2xl"],
     textAlign: "center",
   },
   formContainer: {
