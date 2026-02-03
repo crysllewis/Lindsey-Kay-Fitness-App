@@ -71,14 +71,11 @@ export default function LoginScreen() {
       <Animated.View entering={FadeInUp.duration(600)} style={styles.logoContainer}>
         <View style={styles.logoGlow}>
           <Image
-            source={require("../../assets/images/icon.png")}
+            source={require("../../assets/images/logo.png")}
             style={styles.logo}
             resizeMode="contain"
           />
         </View>
-        <ThemedText type="h1" style={styles.title}>
-          Lindsey Kay Fitness
-        </ThemedText>
         <ThemedText type="body" style={[styles.subtitle, { color: theme.textSecondary }]}>
           {mode === "login" ? "Welcome back!" : "Create your account"}
         </ThemedText>
@@ -248,8 +245,8 @@ const styles = StyleSheet.create({
     shadowRadius: 30,
   },
   logo: {
-    width: 120,
-    height: 120,
+    width: 180,
+    height: 90,
     marginBottom: Spacing.lg,
   },
   title: {
