@@ -239,6 +239,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing["4xl"],
   },
   logoGlow: {
+    alignItems: "center",
+    justifyContent: "center",
     shadowColor: BrandColors.hotPink,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.5,
