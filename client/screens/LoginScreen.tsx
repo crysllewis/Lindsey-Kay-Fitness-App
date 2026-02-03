@@ -239,6 +239,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing["4xl"],
   },
   logoGlow: {
+    width: "100%",
     alignItems: "center",
     justifyContent: "center",
     shadowColor: BrandColors.hotPink,
@@ -250,6 +251,7 @@ const styles = StyleSheet.create({
     width: 180,
     height: 90,
     marginBottom: Spacing.lg,
+    alignSelf: "center",
   },
   title: {
     textAlign: "center",
