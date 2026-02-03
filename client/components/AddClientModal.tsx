@@ -75,7 +75,7 @@ export function AddClientModal({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundCard }]}>
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundDefault }]}>
           <View style={styles.header}>
             <View>
               <ThemedText type="h4">Add Client</ThemedText>
