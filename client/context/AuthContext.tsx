@@ -1,0 +1,77 @@
+import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { apiRequest } from "@/lib/query-client";
+
+type UserRole = "trainer" | "client";
+
+interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
+interface AuthContextType {
+  user: User | null;
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string, role: UserRole) => Promise<void>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadUser();
+  }, []);
+
+  const loadUser = async () => {
+    try {
+      const stored = await AsyncStorage.getItem("user");
+      if (stored) {
+        setUser(JSON.parse(stored));
+      }
+    } catch (error) {
+      console.error("Failed to load user:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const login = async (email: string, password: string) => {
+    const response = await apiRequest("POST", "/api/auth/login", { email, password });
+    const userData = await response.json();
+    setUser(userData);
+    await AsyncStorage.setItem("user", JSON.stringify(userData));
+  };
+
+  const register = async (name: string, email: string, password: string, role: UserRole) => {
+    const response = await apiRequest("POST", "/api/auth/register", { name, email, password, role });
+    const userData = await response.json();
+    setUser(userData);
+    await AsyncStorage.setItem("user", JSON.stringify(userData));
+  };
+
+  const logout = async () => {
+    setUser(null);
+    await AsyncStorage.removeItem("user");
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, isLoading, login, register, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
+}

@@ -1,0 +1,265 @@
+import React, { useState, useCallback } from "react";
+import {
+  View,
+  StyleSheet,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  TextInput,
+  Linking,
+  Platform,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHeaderHeight } from "@react-navigation/elements";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useQuery } from "@tanstack/react-query";
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import Animated, { FadeInDown } from "react-native-reanimated";
+
+import { ThemedText } from "@/components/ThemedText";
+import { Card } from "@/components/Card";
+import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/context/AuthContext";
+import { Spacing, BorderRadius } from "@/constants/theme";
+
+interface Client {
+  id: string;
+  name: string;
+  email: string;
+  totalSessions: number;
+}
+
+function ClientCard({
+  item,
+  index,
+  onContact,
+}: {
+  item: Client;
+  index: number;
+  onContact: (email: string) => void;
+}) {
+  const { theme } = useTheme();
+
+  return (
+    <Animated.View entering={FadeInDown.delay(index * 80).duration(400)}>
+      <Card style={styles.clientCard}>
+        <View style={styles.clientInfo}>
+          <View style={[styles.avatar, { backgroundColor: theme.primary + "20" }]}>
+            <ThemedText type="h4" style={{ color: theme.primary }}>
+              {item.name.charAt(0).toUpperCase()}
+            </ThemedText>
+          </View>
+          <View style={styles.clientDetails}>
+            <ThemedText type="body" style={{ fontWeight: "600" }}>
+              {item.name}
+            </ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              {item.totalSessions} {item.totalSessions === 1 ? "session" : "sessions"}
+            </ThemedText>
+          </View>
+        </View>
+        <Pressable
+          style={[styles.contactButton, { backgroundColor: theme.primary }]}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            onContact(item.email);
+          }}
+          testID={`button-contact-${item.id}`}
+        >
+          <Feather name="mail" size={18} color="#FFFFFF" />
+        </Pressable>
+      </Card>
+    </Animated.View>
+  );
+}
+
+function EmptyState() {
+  const { theme } = useTheme();
+
+  return (
+    <View style={styles.emptyContainer}>
+      <View style={[styles.emptyIcon, { backgroundColor: theme.backgroundSecondary }]}>
+        <Feather name="users" size={48} color={theme.textSecondary} />
+      </View>
+      <ThemedText type="h4" style={styles.emptyTitle}>
+        No Clients Yet
+      </ThemedText>
+      <ThemedText
+        type="body"
+        style={[styles.emptyText, { color: theme.textSecondary }]}
+      >
+        Once clients book sessions with you, they'll appear here.
+      </ThemedText>
+    </View>
+  );
+}
+
+export default function TrainerClientsScreen() {
+  const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
+  const tabBarHeight = useBottomTabBarHeight();
+  const { theme } = useTheme();
+  const { user } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const { data: clientsData, refetch, isLoading } = useQuery<Client[]>({
+    queryKey: ["/api/trainer/clients", user?.id],
+    enabled: !!user?.id,
+  });
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await refetch();
+    setRefreshing(false);
+  }, [refetch]);
+
+  const handleContact = (email: string) => {
+    Linking.openURL(`mailto:${email}`);
+  };
+
+  const clients = clientsData || [];
+  const filteredClients = clients.filter((client) =>
+    client.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+      <View
+        style={[
+          styles.searchContainer,
+          {
+            paddingTop: headerHeight + Spacing.md,
+            backgroundColor: theme.backgroundRoot,
+          },
+        ]}
+      >
+        <View
+          style={[
+            styles.searchInputContainer,
+            { backgroundColor: theme.backgroundSecondary },
+          ]}
+        >
+          <Feather name="search" size={18} color={theme.textSecondary} />
+          <TextInput
+            style={[styles.searchInput, { color: theme.text }]}
+            placeholder="Search clients..."
+            placeholderTextColor={theme.textSecondary}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            testID="input-search-clients"
+          />
+          {searchQuery.length > 0 ? (
+            <Pressable onPress={() => setSearchQuery("")}>
+              <Feather name="x" size={18} color={theme.textSecondary} />
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+
+      <FlatList
+        style={styles.list}
+        contentContainerStyle={[
+          styles.contentContainer,
+          { paddingBottom: tabBarHeight + Spacing.xl },
+        ]}
+        scrollIndicatorInsets={{ bottom: insets.bottom }}
+        data={filteredClients}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item, index }) => (
+          <ClientCard item={item} index={index} onContact={handleContact} />
+        )}
+        ListEmptyComponent={!isLoading ? <EmptyState /> : null}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.primary}
+          />
+        }
+        showsVerticalScrollIndicator={false}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  searchContainer: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.md,
+  },
+  searchInputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
+    height: 44,
+    borderRadius: BorderRadius.sm,
+    gap: Spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+  },
+  list: {
+    flex: 1,
+  },
+  contentContainer: {
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.md,
+  },
+  clientCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: Spacing.lg,
+  },
+  clientInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  clientDetails: {
+    gap: 2,
+  },
+  contactButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing["5xl"],
+  },
+  emptyIcon: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.xl,
+  },
+  emptyTitle: {
+    textAlign: "center",
+    marginBottom: Spacing.sm,
+  },
+  emptyText: {
+    textAlign: "center",
+    paddingHorizontal: Spacing.xl,
+  },
+});

@@ -1,11 +1,278 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
+import { storage } from "./storage";
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function getNextDates(dayOfWeek: number, weeks: number = 4): Date[] {
+  const dates: Date[] = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  for (let i = 0; i < weeks * 7; i++) {
+    const date = new Date(today);
+    date.setDate(today.getDate() + i);
+    if (date.getDay() === dayOfWeek) {
+      dates.push(date);
+    }
+  }
+  return dates;
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const { name, email, password, role } = req.body;
+
+      if (!name || !email || !password) {
+        return res.status(400).json({ message: "Name, email, and password are required" });
+      }
+
+      const existing = await storage.getUserByEmail(email);
+      if (existing) {
+        return res.status(400).json({ message: "Email already registered" });
+      }
+
+      const user = await storage.createUser({ name, email, password, role: role || "client" });
+      res.json({ id: user.id, name: user.name, email: user.email, role: user.role });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+
+      if (!email || !password) {
+        return res.status(400).json({ message: "Email and password are required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      if (!user || user.password !== password) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+
+      res.json({ id: user.id, name: user.name, email: user.email, role: user.role });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.get("/api/trainer/schedule/:trainerId", async (req, res) => {
+    try {
+      const { trainerId } = req.params;
+      const availability = await storage.getAvailability(trainerId);
+
+      const scheduleByDay = new Map<number, any>();
+
+      for (const avail of availability) {
+        if (!scheduleByDay.has(avail.dayOfWeek)) {
+          scheduleByDay.set(avail.dayOfWeek, {
+            dayOfWeek: avail.dayOfWeek,
+            dayName: DAYS[avail.dayOfWeek],
+            slots: [],
+          });
+        }
+
+        const daySchedule = scheduleByDay.get(avail.dayOfWeek);
+        const dates = getNextDates(avail.dayOfWeek, 1);
+
+        for (let hour = avail.startHour; hour < avail.endHour; hour++) {
+          const sessionsForSlot = dates.length > 0
+            ? await storage.getSessionsBySlot(trainerId, dates[0], hour)
+            : [];
+
+          const clients = await Promise.all(
+            sessionsForSlot.map(async (s) => {
+              const client = await storage.getUser(s.clientId);
+              return { id: s.clientId, name: client?.name || "Unknown" };
+            })
+          );
+
+          daySchedule.slots.push({
+            id: `${avail.id}-${hour}`,
+            hour,
+            clients,
+            maxClients: avail.maxClients,
+          });
+        }
+      }
+
+      const schedule = Array.from(scheduleByDay.values()).sort(
+        (a, b) => a.dayOfWeek - b.dayOfWeek
+      );
+
+      res.json(schedule);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.get("/api/trainer/clients/:trainerId", async (req, res) => {
+    try {
+      const { trainerId } = req.params;
+      const clients = await storage.getClientsByTrainer(trainerId);
+      res.json(clients);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.get("/api/client/sessions/:clientId", async (req, res) => {
+    try {
+      const { clientId } = req.params;
+      const sessions = await storage.getSessions(clientId, "client");
+
+      const enrichedSessions = await Promise.all(
+        sessions.map(async (s) => {
+          const trainer = await storage.getUser(s.trainerId);
+          return {
+            id: s.id,
+            trainerId: s.trainerId,
+            trainerName: trainer?.name || "Unknown",
+            date: s.date,
+            startHour: s.startHour,
+            status: s.status,
+          };
+        })
+      );
+
+      res.json(enrichedSessions);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.get("/api/availability", async (req, res) => {
+    try {
+      const allAvailability = await storage.getAllAvailability();
+      const slots: any[] = [];
+
+      for (const avail of allAvailability) {
+        const trainer = await storage.getUser(avail.trainerId);
+        const dates = getNextDates(avail.dayOfWeek, 4);
+
+        for (const date of dates) {
+          if (date < new Date()) continue;
+
+          for (let hour = avail.startHour; hour < avail.endHour; hour++) {
+            const sessionsForSlot = await storage.getSessionsBySlot(
+              avail.trainerId,
+              date,
+              hour
+            );
+
+            const spotsLeft = avail.maxClients - sessionsForSlot.length;
+            if (spotsLeft > 0) {
+              slots.push({
+                id: avail.id,
+                trainerId: avail.trainerId,
+                trainerName: trainer?.name || "Unknown",
+                date: date.toISOString(),
+                dayOfWeek: avail.dayOfWeek,
+                startHour: hour,
+                spotsLeft,
+                maxClients: avail.maxClients,
+              });
+            }
+          }
+        }
+      }
+
+      slots.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      res.json(slots);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.post("/api/availability", async (req, res) => {
+    try {
+      const { trainerId, dayOfWeek, startHour, endHour, maxClients } = req.body;
+
+      if (trainerId === undefined || dayOfWeek === undefined || startHour === undefined || endHour === undefined) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      const availability = await storage.createAvailability({
+        trainerId,
+        dayOfWeek,
+        startHour,
+        endHour,
+        maxClients: maxClients || 4,
+      });
+
+      res.json(availability);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.delete("/api/availability/:id", async (req, res) => {
+    try {
+      await storage.deleteAvailability(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.post("/api/sessions", async (req, res) => {
+    try {
+      const { trainerId, clientId, date, startHour } = req.body;
+
+      if (!trainerId || !clientId || !date || startHour === undefined) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      const sessionDate = new Date(date);
+      const existingSessions = await storage.getSessionsBySlot(
+        trainerId,
+        sessionDate,
+        startHour
+      );
+
+      const allAvailability = await storage.getAllAvailability();
+      const trainerAvail = allAvailability.find(
+        (a) => a.trainerId === trainerId && a.dayOfWeek === sessionDate.getDay()
+      );
+
+      if (!trainerAvail) {
+        return res.status(400).json({ message: "Trainer not available at this time" });
+      }
+
+      if (existingSessions.length >= trainerAvail.maxClients) {
+        return res.status(400).json({ message: "This time slot is full" });
+      }
+
+      const alreadyBooked = existingSessions.find((s) => s.clientId === clientId);
+      if (alreadyBooked) {
+        return res.status(400).json({ message: "You already have a session at this time" });
+      }
+
+      const session = await storage.createSession({
+        trainerId,
+        clientId,
+        date: sessionDate,
+        startHour,
+      });
+
+      res.json(session);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.delete("/api/sessions/:id", async (req, res) => {
+    try {
+      await storage.deleteSession(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
 
   const httpServer = createServer(app);
-
   return httpServer;
 }
