@@ -119,6 +119,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all clients (for trainer to add to sessions)
+  app.get("/api/clients", async (req, res) => {
+    try {
+      const clients = await storage.getAllClients();
+      res.json(clients);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   app.get("/api/client/sessions/:clientId", async (req, res) => {
     try {
       const { clientId } = req.params;

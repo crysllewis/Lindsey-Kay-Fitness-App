@@ -14,6 +14,7 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   getTrainers(): Promise<User[]>;
   getClients(): Promise<User[]>;
+  getAllClients(): Promise<{ id: string; name: string; email: string }[]>;
 
   getAvailability(trainerId: string): Promise<Availability[]>;
   getAllAvailability(): Promise<Availability[]>;
@@ -66,6 +67,11 @@ export class MemStorage implements IStorage {
 
   async getClients(): Promise<User[]> {
     return Array.from(this.users.values()).filter((u) => u.role === "client");
+  }
+
+  async getAllClients(): Promise<{ id: string; name: string; email: string }[]> {
+    const clients = Array.from(this.users.values()).filter((u) => u.role === "client");
+    return clients.map((c) => ({ id: c.id, name: c.name, email: c.email }));
   }
 
   async getAvailability(trainerId: string): Promise<Availability[]> {
