@@ -13,6 +13,7 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   getTrainers(): Promise<User[]>;
+  getAllTrainers(): Promise<User[]>;
   getClients(): Promise<User[]>;
   getAllClients(): Promise<{ id: string; name: string; email: string }[]>;
 
@@ -64,6 +65,10 @@ export class MemStorage implements IStorage {
   }
 
   async getTrainers(): Promise<User[]> {
+    return Array.from(this.users.values()).filter((u) => u.role === "trainer");
+  }
+
+  async getAllTrainers(): Promise<User[]> {
     return Array.from(this.users.values()).filter((u) => u.role === "trainer");
   }
 
@@ -166,8 +171,14 @@ export class MemStorage implements IStorage {
   }
 
   async getClientsByTrainer(trainerId: string): Promise<{ id: string; name: string; email: string; totalSessions: number }[]> {
+    // Get all clients assigned to this trainer
+    const assignedClients = Array.from(this.users.values()).filter(
+      (u) => u.role === "client" && u.trainerId === trainerId
+    );
+
+    // Count sessions for each client
     const sessions = Array.from(this.sessions.values()).filter(
-      (s) => s.trainerId === trainerId && s.status === "approved",
+      (s) => s.trainerId === trainerId && s.status === "approved"
     );
 
     const clientSessionCounts = new Map<string, number>();
@@ -176,20 +187,12 @@ export class MemStorage implements IStorage {
       clientSessionCounts.set(s.clientId, count + 1);
     });
 
-    const clients: { id: string; name: string; email: string; totalSessions: number }[] = [];
-    for (const [clientId, totalSessions] of clientSessionCounts) {
-      const user = await this.getUser(clientId);
-      if (user) {
-        clients.push({
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          totalSessions,
-        });
-      }
-    }
-
-    return clients;
+    return assignedClients.map((client) => ({
+      id: client.id,
+      name: client.name,
+      email: client.email,
+      totalSessions: clientSessionCounts.get(client.id) || 0,
+    }));
   }
 }
 

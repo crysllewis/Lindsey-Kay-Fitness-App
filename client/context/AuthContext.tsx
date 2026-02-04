@@ -9,13 +9,14 @@ interface User {
   name: string;
   email: string;
   role: UserRole;
+  trainerId?: string | null;
 }
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string, role: UserRole) => Promise<void>;
+  register: (name: string, email: string, password: string, role: UserRole, trainerId?: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -49,8 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await AsyncStorage.setItem("user", JSON.stringify(userData));
   };
 
-  const register = async (name: string, email: string, password: string, role: UserRole) => {
-    const response = await apiRequest("POST", "/api/auth/register", { name, email, password, role });
+  const register = async (name: string, email: string, password: string, role: UserRole, trainerId?: string) => {
+    const response = await apiRequest("POST", "/api/auth/register", { name, email, password, role, trainerId });
     const userData = await response.json();
     setUser(userData);
     await AsyncStorage.setItem("user", JSON.stringify(userData));

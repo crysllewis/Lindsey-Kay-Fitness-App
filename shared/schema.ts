@@ -11,6 +11,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
   role: text("role").notNull().default("client"),
+  trainerId: varchar("trainer_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -43,6 +44,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   email: true,
   password: true,
   role: true,
+  trainerId: true,
 });
 
 export const insertAvailabilitySchema = createInsertSchema(availability).pick({

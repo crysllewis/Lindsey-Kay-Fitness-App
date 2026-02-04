@@ -22,10 +22,15 @@ function getNextDates(dayOfWeek: number, weeks: number = 4): Date[] {
 export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/register", async (req, res) => {
     try {
-      const { name, email, password, role } = req.body;
+      const { name, email, password, role, trainerId } = req.body;
 
       if (!name || !email || !password) {
         return res.status(400).json({ message: "Name, email, and password are required" });
+      }
+
+      // Clients must select a trainer
+      if (role === "client" && !trainerId) {
+        return res.status(400).json({ message: "Please select your trainer" });
       }
 
       const existing = await storage.getUserByEmail(email);
@@ -33,8 +38,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Email already registered" });
       }
 
-      const user = await storage.createUser({ name, email, password, role: role || "client" });
-      res.json({ id: user.id, name: user.name, email: user.email, role: user.role });
+      const user = await storage.createUser({ 
+        name, 
+        email, 
+        password, 
+        role: role || "client",
+        trainerId: role === "client" ? trainerId : null,
+      });
+      res.json({ id: user.id, name: user.name, email: user.email, role: user.role, trainerId: user.trainerId });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Get all trainers (for clients to select during registration)
+  app.get("/api/trainers", async (req, res) => {
+    try {
+      const trainers = await storage.getAllTrainers();
+      res.json(trainers.map(t => ({ id: t.id, name: t.name, email: t.email })));
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   StyleSheet,
@@ -7,6 +7,7 @@ import {
   Image,
   ActivityIndicator,
   Alert,
+  ScrollView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
@@ -14,6 +15,7 @@ import Animated, {
   FadeInDown,
   FadeInUp,
 } from "react-native-reanimated";
+import { Feather } from "@expo/vector-icons";
 
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
@@ -21,6 +23,13 @@ import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
 import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
+import { getApiUrl } from "@/lib/query-client";
+
+interface Trainer {
+  id: string;
+  name: string;
+  email: string;
+}
 
 type Mode = "login" | "register";
 type UserRole = "trainer" | "client";
@@ -35,11 +44,38 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>("client");
+  const [selectedTrainerId, setSelectedTrainerId] = useState<string | null>(null);
+  const [trainers, setTrainers] = useState<Trainer[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingTrainers, setLoadingTrainers] = useState(false);
+
+  useEffect(() => {
+    if (mode === "register" && role === "client") {
+      fetchTrainers();
+    }
+  }, [mode, role]);
+
+  const fetchTrainers = async () => {
+    setLoadingTrainers(true);
+    try {
+      const response = await fetch(new URL("/api/trainers", getApiUrl()).toString());
+      const data = await response.json();
+      setTrainers(data);
+    } catch (error) {
+      console.error("Failed to fetch trainers:", error);
+    } finally {
+      setLoadingTrainers(false);
+    }
+  };
 
   const handleSubmit = async () => {
     if (!email || !password || (mode === "register" && !name)) {
       Alert.alert("Missing Fields", "Please fill in all fields");
+      return;
+    }
+
+    if (mode === "register" && role === "client" && !selectedTrainerId) {
+      Alert.alert("Select Trainer", "Please select your trainer to continue");
       return;
     }
 
@@ -48,7 +84,7 @@ export default function LoginScreen() {
       if (mode === "login") {
         await login(email, password);
       } else {
-        await register(name, email, password, role);
+        await register(name, email, password, role, role === "client" ? selectedTrainerId! : undefined);
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (error: any) {
@@ -157,6 +193,7 @@ export default function LoginScreen() {
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setRole("client");
+                  setSelectedTrainerId(null);
                 }}
                 testID="button-role-client"
               >
@@ -182,6 +219,7 @@ export default function LoginScreen() {
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setRole("trainer");
+                  setSelectedTrainerId(null);
                 }}
                 testID="button-role-trainer"
               >
@@ -196,6 +234,69 @@ export default function LoginScreen() {
                 </ThemedText>
               </Pressable>
             </View>
+          </View>
+        ) : null}
+
+        {mode === "register" && role === "client" ? (
+          <View style={styles.trainerPickerContainer}>
+            <ThemedText type="small" style={styles.roleLabel}>
+              Select your trainer:
+            </ThemedText>
+            {loadingTrainers ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator color={theme.primary} size="small" />
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                  Loading trainers...
+                </ThemedText>
+              </View>
+            ) : trainers.length === 0 ? (
+              <View style={[styles.noTrainersBox, { backgroundColor: theme.backgroundDefault, borderColor: BrandColors.pink30 }]}>
+                <Feather name="alert-circle" size={20} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                  No trainers available yet. Please try again later.
+                </ThemedText>
+              </View>
+            ) : (
+              <View style={styles.trainerList}>
+                {trainers.map((trainer) => (
+                  <Pressable
+                    key={trainer.id}
+                    style={[
+                      styles.trainerOption,
+                      {
+                        backgroundColor:
+                          selectedTrainerId === trainer.id
+                            ? BrandColors.pink20
+                            : theme.backgroundDefault,
+                        borderColor:
+                          selectedTrainerId === trainer.id
+                            ? theme.primary
+                            : BrandColors.pink30,
+                      },
+                    ]}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setSelectedTrainerId(trainer.id);
+                    }}
+                    testID={`button-trainer-${trainer.id}`}
+                  >
+                    <View style={styles.trainerInfo}>
+                      <View style={[styles.trainerAvatar, { backgroundColor: BrandColors.pink30 }]}>
+                        <Feather name="user" size={16} color={theme.primary} />
+                      </View>
+                      <View>
+                        <ThemedText type="body" style={{ fontWeight: "600" }}>
+                          {trainer.name}
+                        </ThemedText>
+                      </View>
+                    </View>
+                    {selectedTrainerId === trainer.id ? (
+                      <Feather name="check-circle" size={20} color={theme.primary} />
+                    ) : null}
+                  </Pressable>
+                ))}
+              </View>
+            )}
           </View>
         ) : null}
 
@@ -293,6 +394,47 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
+  },
+  trainerPickerContainer: {
+    gap: Spacing.sm,
+  },
+  loadingContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    paddingVertical: Spacing.lg,
+  },
+  noTrainersBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  trainerList: {
+    gap: Spacing.sm,
+  },
+  trainerOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  trainerInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  trainerAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: BorderRadius.full,
+    alignItems: "center",
+    justifyContent: "center",
   },
   submitButton: {
     marginTop: Spacing.md,
