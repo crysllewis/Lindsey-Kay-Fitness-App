@@ -44,7 +44,7 @@ function ClientCard({
     <Animated.View entering={FadeInDown.delay(index * 80).duration(400)}>
       <Card style={styles.clientCard}>
         <View style={styles.clientInfo}>
-          <View style={styles.avatar}>
+          <View style={[styles.avatar, { backgroundColor: BrandColors.pink20 }]}>
             <ThemedText type="h4" style={{ color: BrandColors.hotPink }}>
               {item.name.charAt(0).toUpperCase()}
             </ThemedText>

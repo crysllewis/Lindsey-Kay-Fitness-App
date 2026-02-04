@@ -97,8 +97,8 @@ export default function ProfileScreen() {
     >
       <Animated.View entering={FadeInDown.duration(400)}>
         <View style={styles.profileHeader}>
-          <View style={styles.avatarGlow}>
-            <View style={styles.avatar}>
+          <View style={[styles.avatarGlow, { shadowColor: BrandColors.hotPink }]}>
+            <View style={[styles.avatar, { backgroundColor: BrandColors.pink20 }]}>
               <ThemedText type="hero" style={{ color: BrandColors.hotPink }}>
                 {user?.name?.charAt(0).toUpperCase() || "U"}
               </ThemedText>
