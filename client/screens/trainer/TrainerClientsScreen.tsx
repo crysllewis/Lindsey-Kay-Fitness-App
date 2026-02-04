@@ -18,6 +18,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
+import { CreateClientModal } from "@/components/CreateClientModal";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
 import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
@@ -102,6 +103,7 @@ export default function TrainerClientsScreen() {
   const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [showCreateClientModal, setShowCreateClientModal] = useState(false);
 
   const { data: clientsData, refetch, isLoading } = useQuery<Client[]>({
     queryKey: ["/api/trainer/clients", user?.id],
@@ -159,6 +161,16 @@ export default function TrainerClientsScreen() {
             </Pressable>
           ) : null}
         </View>
+        <Pressable
+          style={[styles.addButton, { backgroundColor: theme.primary }]}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            setShowCreateClientModal(true);
+          }}
+          testID="button-add-client"
+        >
+          <Feather name="user-plus" size={20} color={BrandColors.creamWhite} />
+        </Pressable>
       </View>
 
       <FlatList
@@ -183,6 +195,11 @@ export default function TrainerClientsScreen() {
         }
         showsVerticalScrollIndicator={false}
       />
+
+      <CreateClientModal
+        visible={showCreateClientModal}
+        onClose={() => setShowCreateClientModal(false)}
+      />
     </View>
   );
 }
@@ -192,10 +209,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
+    gap: Spacing.sm,
   },
   searchInputContainer: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: Spacing.md,
@@ -203,6 +224,13 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     gap: Spacing.sm,
+  },
+  addButton: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
   },
   searchInput: {
     flex: 1,

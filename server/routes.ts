@@ -188,6 +188,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create a new client assigned to the trainer
+  app.post("/api/trainer/create-client", async (req, res) => {
+    try {
+      const { name, email, password, trainerId } = req.body;
+
+      if (!name || !email || !password || !trainerId) {
+        return res.status(400).json({ message: "Name, email, password, and trainerId are required" });
+      }
+
+      const existing = await storage.getUserByEmail(email);
+      if (existing) {
+        return res.status(400).json({ message: "Email already registered" });
+      }
+
+      const trainer = await storage.getUser(trainerId);
+      if (!trainer || trainer.role !== "trainer") {
+        return res.status(404).json({ message: "Trainer not found" });
+      }
+
+      const user = await storage.createUser({
+        name,
+        email,
+        password,
+        role: "client",
+        trainerId,
+      });
+
+      res.json({ id: user.id, name: user.name, email: user.email, role: user.role, trainerId: user.trainerId });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   // Get all clients (for trainer to add to sessions)
   app.get("/api/clients", async (req, res) => {
     try {
