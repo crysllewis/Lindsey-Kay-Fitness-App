@@ -19,6 +19,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
 import { CreateClientModal } from "@/components/CreateClientModal";
+import { EditClientModal } from "@/components/EditClientModal";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
 import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
@@ -34,42 +35,66 @@ function ClientCard({
   item,
   index,
   onContact,
+  onEdit,
 }: {
   item: Client;
   index: number;
   onContact: (email: string) => void;
+  onEdit: (client: Client) => void;
 }) {
   const { theme } = useTheme();
 
   return (
     <Animated.View entering={FadeInDown.delay(index * 80).duration(400)}>
-      <Card style={styles.clientCard}>
-        <View style={styles.clientInfo}>
-          <View style={[styles.avatar, { backgroundColor: BrandColors.pink20 }]}>
-            <ThemedText type="h4" style={{ color: BrandColors.hotPink }}>
-              {item.name.charAt(0).toUpperCase()}
-            </ThemedText>
+      <Pressable
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onEdit(item);
+        }}
+        testID={`button-edit-client-${item.id}`}
+      >
+        <Card style={styles.clientCard}>
+          <View style={styles.clientInfo}>
+            <View style={[styles.avatar, { backgroundColor: BrandColors.pink20 }]}>
+              <ThemedText type="h4" style={{ color: BrandColors.hotPink }}>
+                {item.name.charAt(0).toUpperCase()}
+              </ThemedText>
+            </View>
+            <View style={styles.clientDetails}>
+              <ThemedText type="body" style={{ fontWeight: "600" }}>
+                {item.name}
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                {item.totalSessions} {item.totalSessions === 1 ? "session" : "sessions"}
+              </ThemedText>
+            </View>
           </View>
-          <View style={styles.clientDetails}>
-            <ThemedText type="body" style={{ fontWeight: "600" }}>
-              {item.name}
-            </ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              {item.totalSessions} {item.totalSessions === 1 ? "session" : "sessions"}
-            </ThemedText>
+          <View style={styles.actionButtons}>
+            <Pressable
+              style={[styles.actionButton, { backgroundColor: theme.backgroundDefault }]}
+              onPress={(e) => {
+                e.stopPropagation();
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                onEdit(item);
+              }}
+              testID={`button-schedule-${item.id}`}
+            >
+              <Feather name="calendar" size={18} color={theme.primary} />
+            </Pressable>
+            <Pressable
+              style={[styles.actionButton, { backgroundColor: theme.primary }]}
+              onPress={(e) => {
+                e.stopPropagation();
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                onContact(item.email);
+              }}
+              testID={`button-contact-${item.id}`}
+            >
+              <Feather name="mail" size={18} color={BrandColors.creamWhite} />
+            </Pressable>
           </View>
-        </View>
-        <Pressable
-          style={[styles.contactButton, { backgroundColor: theme.primary }]}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            onContact(item.email);
-          }}
-          testID={`button-contact-${item.id}`}
-        >
-          <Feather name="mail" size={18} color={BrandColors.creamWhite} />
-        </Pressable>
-      </Card>
+        </Card>
+      </Pressable>
     </Animated.View>
   );
 }
@@ -104,6 +129,7 @@ export default function TrainerClientsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateClientModal, setShowCreateClientModal] = useState(false);
+  const [editingClient, setEditingClient] = useState<Client | null>(null);
 
   const { data: clientsData, refetch, isLoading } = useQuery<Client[]>({
     queryKey: ["/api/trainer/clients", user?.id],
@@ -183,7 +209,12 @@ export default function TrainerClientsScreen() {
         data={filteredClients}
         keyExtractor={(item) => item.id}
         renderItem={({ item, index }) => (
-          <ClientCard item={item} index={index} onContact={handleContact} />
+          <ClientCard 
+            item={item} 
+            index={index} 
+            onContact={handleContact}
+            onEdit={(client) => setEditingClient(client)}
+          />
         )}
         ListEmptyComponent={!isLoading ? <EmptyState /> : null}
         refreshControl={
@@ -199,6 +230,12 @@ export default function TrainerClientsScreen() {
       <CreateClientModal
         visible={showCreateClientModal}
         onClose={() => setShowCreateClientModal(false)}
+      />
+
+      <EditClientModal
+        visible={!!editingClient}
+        client={editingClient}
+        onClose={() => setEditingClient(null)}
       />
     </View>
   );
@@ -266,6 +303,18 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   contactButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionButtons: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  actionButton: {
     width: 40,
     height: 40,
     borderRadius: 20,

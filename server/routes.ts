@@ -286,6 +286,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get client's recurring sessions (unique day/hour combinations)
+  app.get("/api/client/recurring-sessions/:clientId", async (req, res) => {
+    try {
+      const { clientId } = req.params;
+      const sessions = await storage.getSessions(clientId, "client");
+      
+      // Get unique day/hour combinations from future sessions
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      const recurringMap = new Map<string, { dayOfWeek: number; startHour: number }>();
+      
+      for (const session of sessions) {
+        const sessionDate = new Date(session.date);
+        if (sessionDate >= today && session.status === "approved") {
+          const dayOfWeek = sessionDate.getDay();
+          const key = `${dayOfWeek}-${session.startHour}`;
+          if (!recurringMap.has(key)) {
+            recurringMap.set(key, { dayOfWeek, startHour: session.startHour });
+          }
+        }
+      }
+      
+      res.json(Array.from(recurringMap.values()));
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Update client's recurring sessions
+  app.put("/api/client/:clientId/recurring-sessions", async (req, res) => {
+    try {
+      const { clientId } = req.params;
+      const { trainerId, slots } = req.body;
+      
+      if (!trainerId || !slots) {
+        return res.status(400).json({ message: "trainerId and slots are required" });
+      }
+      
+      // Get current future sessions for this client
+      const currentSessions = await storage.getSessions(clientId, "client");
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      // Cancel all future approved sessions for this client with this trainer
+      for (const session of currentSessions) {
+        const sessionDate = new Date(session.date);
+        if (sessionDate >= today && session.trainerId === trainerId && session.status === "approved") {
+          await storage.cancelSession(session.id);
+        }
+      }
+      
+      // Create new sessions for the selected slots (next 4 weeks)
+      for (const slot of slots) {
+        const { dayOfWeek, hour } = slot;
+        const dates = getNextDates(dayOfWeek, 4);
+        for (const date of dates) {
+          await storage.createSession({
+            trainerId,
+            clientId,
+            date: date.toISOString().split("T")[0],
+            startHour: hour,
+            status: "approved",
+            bookedBy: "trainer",
+          });
+        }
+      }
+      
+      res.json({ success: true, message: "Schedule updated" });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   app.get("/api/availability", async (req, res) => {
     try {
       const allAvailability = await storage.getAllAvailability();
