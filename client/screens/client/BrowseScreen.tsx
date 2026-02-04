@@ -122,10 +122,10 @@ function SlotCard({
               onBook(item);
             }}
             disabled={isBooking}
-            testID={`button-book-${item.id}`}
+            testID={`button-request-${item.id}`}
           >
             <ThemedText type="small" style={{ color: BrandColors.creamWhite, fontWeight: "600" }}>
-              Book
+              Request
             </ThemedText>
           </Pressable>
         </View>
@@ -183,13 +183,13 @@ export default function BrowseScreen() {
     },
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert("Success", "Session booked successfully!");
+      Alert.alert("Request Sent", "Your session request has been sent to the trainer for approval.");
       queryClient.invalidateQueries({ queryKey: ["/api/availability"] });
       queryClient.invalidateQueries({ queryKey: ["/api/client/sessions"] });
     },
     onError: (error: Error) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Error", error.message || "Failed to book session. Please try again.");
+      Alert.alert("Error", error.message || "Failed to send request. Please try again.");
     },
   });
 
@@ -202,12 +202,12 @@ export default function BrowseScreen() {
 
   const handleBook = (slot: AvailableSlot) => {
     Alert.alert(
-      "Confirm Booking",
-      `Book session on ${formatDate(slot.date)} at ${formatHour(slot.startHour)}?`,
+      "Request Session",
+      `Request session on ${formatDate(slot.date)} at ${formatHour(slot.startHour)}? The trainer will need to approve your request.`,
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Book",
+          text: "Request",
           onPress: () => bookMutation.mutate(slot),
         },
       ]
