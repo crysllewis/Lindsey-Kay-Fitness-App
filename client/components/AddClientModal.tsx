@@ -143,8 +143,8 @@ export function AddClientModal({
                   onPress={() => handleSelectClient(item)}
                   testID={`button-select-client-${item.id}`}
                 >
-                  <View style={[styles.avatar, { backgroundColor: BrandColors.pink20 }]}>
-                    <ThemedText type="body" style={{ color: theme.primary, fontWeight: "700" }}>
+                  <View style={styles.avatar}>
+                    <ThemedText type="body" style={{ color: BrandColors.hotPink, fontWeight: "700" }}>
                       {item.name.charAt(0).toUpperCase()}
                     </ThemedText>
                   </View>
