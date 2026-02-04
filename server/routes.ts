@@ -230,7 +230,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/sessions", async (req, res) => {
     try {
-      const { trainerId, clientId, date, startHour } = req.body;
+      const { trainerId, clientId, date, startHour, bookedBy } = req.body;
 
       if (!trainerId || !clientId || !date || startHour === undefined) {
         return res.status(400).json({ message: "Missing required fields" });
@@ -252,7 +252,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Trainer not available at this time" });
       }
 
-      if (existingSessions.length >= trainerAvail.maxClients) {
+      // Only count approved sessions toward the max
+      const approvedSessions = existingSessions.filter(s => s.status === "approved");
+      if (approvedSessions.length >= trainerAvail.maxClients) {
         return res.status(400).json({ message: "This time slot is full" });
       }
 
@@ -261,13 +263,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "You already have a session at this time" });
       }
 
+      // If trainer is booking, auto-approve; if client is requesting, set to pending
+      const status = bookedBy === "trainer" ? "approved" : "pending";
+      
       const session = await storage.createSession({
         trainerId,
         clientId,
         date: sessionDate,
         startHour,
-      });
+      }, status);
 
+      res.json(session);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Get pending requests for a trainer
+  app.get("/api/trainer/requests/:trainerId", async (req, res) => {
+    try {
+      const { trainerId } = req.params;
+      const requests = await storage.getPendingRequests(trainerId);
+      
+      const enrichedRequests = await Promise.all(
+        requests.map(async (s) => {
+          const client = await storage.getUser(s.clientId);
+          return {
+            id: s.id,
+            clientId: s.clientId,
+            clientName: client?.name || "Unknown",
+            clientEmail: client?.email || "",
+            date: s.date,
+            startHour: s.startHour,
+            status: s.status,
+            createdAt: s.createdAt,
+          };
+        })
+      );
+
+      res.json(enrichedRequests);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Approve or reject a session request
+  app.patch("/api/sessions/:id/status", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+
+      if (!["approved", "rejected"].includes(status)) {
+        return res.status(400).json({ message: "Status must be 'approved' or 'rejected'" });
+      }
+
+      const session = await storage.updateSessionStatus(id, status);
       res.json(session);
     } catch (error: any) {
       res.status(500).json({ message: error.message });

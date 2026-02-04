@@ -34,7 +34,7 @@ export const sessions = pgTable("sessions", {
   clientId: varchar("client_id").notNull().references(() => users.id),
   date: timestamp("date").notNull(),
   startHour: integer("start_hour").notNull(),
-  status: text("status").notNull().default("booked"),
+  status: text("status").notNull().default("pending"), // pending, approved, rejected, cancelled
   createdAt: timestamp("created_at").defaultNow(),
 });
 

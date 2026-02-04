@@ -23,9 +23,11 @@ export interface IStorage {
 
   getSessions(userId: string, role: string): Promise<Session[]>;
   getSessionsBySlot(trainerId: string, date: Date, startHour: number): Promise<Session[]>;
-  createSession(session: InsertSession): Promise<Session>;
+  createSession(session: InsertSession, status?: string): Promise<Session>;
   deleteSession(id: string): Promise<void>;
   getClientsByTrainer(trainerId: string): Promise<{ id: string; name: string; email: string; totalSessions: number }[]>;
+  getPendingRequests(trainerId: string): Promise<Session[]>;
+  updateSessionStatus(id: string, status: string): Promise<Session>;
 }
 
 export class MemStorage implements IStorage {
@@ -107,9 +109,10 @@ export class MemStorage implements IStorage {
   async getSessions(userId: string, role: string): Promise<Session[]> {
     return Array.from(this.sessions.values()).filter((s) => {
       if (role === "trainer") {
-        return s.trainerId === userId && s.status === "booked";
+        return s.trainerId === userId && s.status === "approved";
       }
-      return s.clientId === userId && s.status === "booked";
+      // Clients see all their sessions (pending, approved) but not cancelled/rejected
+      return s.clientId === userId && ["pending", "approved"].includes(s.status);
     });
   }
 
@@ -121,19 +124,35 @@ export class MemStorage implements IStorage {
         s.trainerId === trainerId &&
         sessionDateStr === dateStr &&
         s.startHour === startHour &&
-        s.status === "booked"
+        ["pending", "approved"].includes(s.status)
       );
     });
   }
 
-  async createSession(insertSession: InsertSession): Promise<Session> {
+  async createSession(insertSession: InsertSession, status: string = "pending"): Promise<Session> {
     const id = randomUUID();
     const session: Session = {
       ...insertSession,
       id,
-      status: "booked",
+      status,
       createdAt: new Date(),
     };
+    this.sessions.set(id, session);
+    return session;
+  }
+
+  async getPendingRequests(trainerId: string): Promise<Session[]> {
+    return Array.from(this.sessions.values()).filter(
+      (s) => s.trainerId === trainerId && s.status === "pending"
+    );
+  }
+
+  async updateSessionStatus(id: string, status: string): Promise<Session> {
+    const session = this.sessions.get(id);
+    if (!session) {
+      throw new Error("Session not found");
+    }
+    session.status = status;
     this.sessions.set(id, session);
     return session;
   }
@@ -148,7 +167,7 @@ export class MemStorage implements IStorage {
 
   async getClientsByTrainer(trainerId: string): Promise<{ id: string; name: string; email: string; totalSessions: number }[]> {
     const sessions = Array.from(this.sessions.values()).filter(
-      (s) => s.trainerId === trainerId && s.status === "booked",
+      (s) => s.trainerId === trainerId && s.status === "approved",
     );
 
     const clientSessionCounts = new Map<string, number>();
