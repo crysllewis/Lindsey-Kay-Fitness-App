@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
@@ -27,6 +27,28 @@ interface CreateClientModalProps {
   onClose: () => void;
 }
 
+interface Availability {
+  id: string;
+  dayOfWeek: number;
+  startHour: number;
+  endHour: number;
+  maxClients: number;
+}
+
+interface TimeSlot {
+  dayOfWeek: number;
+  hour: number;
+  availabilityId: string;
+}
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function formatHour(hour: number): string {
+  const period = hour >= 12 ? "PM" : "AM";
+  const displayHour = hour % 12 || 12;
+  return `${displayHour}:00 ${period}`;
+}
+
 export function CreateClientModal({ visible, onClose }: CreateClientModalProps) {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
@@ -36,18 +58,57 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [selectedSlots, setSelectedSlots] = useState<TimeSlot[]>([]);
   const [error, setError] = useState("");
+
+  const { data: availabilityData } = useQuery<Availability[]>({
+    queryKey: [`/api/trainer/raw-availability/${user?.id}`],
+    enabled: visible && !!user?.id,
+  });
+
+  const availability = availabilityData || [];
+
+  const groupedAvailability = DAYS.map((dayName, dayIndex) => {
+    const daySlots = availability.filter((a) => a.dayOfWeek === dayIndex);
+    const hours: { hour: number; availabilityId: string }[] = [];
+    
+    daySlots.forEach((slot) => {
+      for (let h = slot.startHour; h < slot.endHour; h++) {
+        hours.push({ hour: h, availabilityId: slot.id });
+      }
+    });
+
+    return {
+      dayName,
+      dayIndex,
+      hours: hours.sort((a, b) => a.hour - b.hour),
+    };
+  }).filter((day) => day.hours.length > 0);
 
   const resetForm = () => {
     setName("");
     setEmail("");
     setPassword("");
+    setSelectedSlots([]);
     setError("");
   };
 
   const handleClose = () => {
     resetForm();
     onClose();
+  };
+
+  const isSlotSelected = (dayOfWeek: number, hour: number) => {
+    return selectedSlots.some((s) => s.dayOfWeek === dayOfWeek && s.hour === hour);
+  };
+
+  const toggleSlot = (dayOfWeek: number, hour: number, availabilityId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (isSlotSelected(dayOfWeek, hour)) {
+      setSelectedSlots(selectedSlots.filter((s) => !(s.dayOfWeek === dayOfWeek && s.hour === hour)));
+    } else {
+      setSelectedSlots([...selectedSlots, { dayOfWeek, hour, availabilityId }]);
+    }
   };
 
   const createClientMutation = useMutation({
@@ -57,12 +118,14 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
         email,
         password,
         trainerId: user?.id,
+        scheduledSlots: selectedSlots,
       });
       return response.json();
     },
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       queryClient.invalidateQueries({ queryKey: ["/api/trainer/clients"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/trainer/schedule"] });
       handleClose();
     },
     onError: (err: Error) => {
@@ -136,11 +199,13 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
             type="body"
             style={[styles.description, { color: theme.textSecondary }]}
           >
-            Create a new client account. They'll be automatically assigned to you
-            as their trainer.
+            Create a new client account and optionally schedule their recurring sessions.
           </ThemedText>
 
           <Card style={styles.formCard}>
+            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.primary }]}>
+              Client Information
+            </ThemedText>
             <View style={styles.inputGroup}>
               <ThemedText type="small" style={{ color: theme.textSecondary }}>
                 Full Name
@@ -208,6 +273,70 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
                 testID="input-client-password"
               />
             </View>
+          </Card>
+
+          <Card style={styles.formCard}>
+            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.primary }]}>
+              Schedule Sessions (Optional)
+            </ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.md }}>
+              Select recurring weekly time slots for this client.
+            </ThemedText>
+
+            {groupedAvailability.length === 0 ? (
+              <View style={styles.noAvailability}>
+                <Feather name="calendar" size={24} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
+                  No availability set. Add your weekly schedule first from the Profile tab.
+                </ThemedText>
+              </View>
+            ) : (
+              groupedAvailability.map((day) => (
+                <View key={day.dayIndex} style={styles.daySection}>
+                  <ThemedText type="body" style={{ fontWeight: "600", marginBottom: Spacing.sm }}>
+                    {day.dayName}
+                  </ThemedText>
+                  <View style={styles.hoursGrid}>
+                    {day.hours.map(({ hour, availabilityId }) => {
+                      const selected = isSlotSelected(day.dayIndex, hour);
+                      return (
+                        <Pressable
+                          key={`${day.dayIndex}-${hour}`}
+                          style={[
+                            styles.hourChip,
+                            {
+                              backgroundColor: selected ? theme.primary : theme.backgroundRoot,
+                              borderColor: selected ? theme.primary : theme.border,
+                            },
+                          ]}
+                          onPress={() => toggleSlot(day.dayIndex, hour, availabilityId)}
+                          testID={`slot-${day.dayIndex}-${hour}`}
+                        >
+                          <ThemedText
+                            type="small"
+                            style={{
+                              color: selected ? BrandColors.creamWhite : theme.text,
+                              fontWeight: selected ? "600" : "400",
+                            }}
+                          >
+                            {formatHour(hour)}
+                          </ThemedText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))
+            )}
+
+            {selectedSlots.length > 0 ? (
+              <View style={[styles.selectedCount, { backgroundColor: BrandColors.pink10 }]}>
+                <Feather name="check-circle" size={16} color={theme.primary} />
+                <ThemedText type="small" style={{ color: theme.primary }}>
+                  {selectedSlots.length} session{selectedSlots.length !== 1 ? "s" : ""} selected
+                </ThemedText>
+              </View>
+            ) : null}
           </Card>
 
           {error ? (
@@ -296,7 +425,13 @@ const styles = StyleSheet.create({
   },
   formCard: {
     padding: Spacing.lg,
-    gap: Spacing.lg,
+    gap: Spacing.md,
+  },
+  sectionLabel: {
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    marginBottom: Spacing.xs,
   },
   inputGroup: {
     gap: Spacing.xs,
@@ -308,6 +443,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     fontSize: 16,
     fontFamily: "Outfit_400Regular",
+  },
+  noAvailability: {
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingVertical: Spacing.lg,
+  },
+  daySection: {
+    marginBottom: Spacing.md,
+  },
+  hoursGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  hourChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  selectedCount: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    marginTop: Spacing.sm,
   },
   errorContainer: {
     flexDirection: "row",

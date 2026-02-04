@@ -128,6 +128,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get raw trainer availability (for scheduling UI)
+  app.get("/api/trainer/raw-availability/:trainerId", async (req, res) => {
+    try {
+      const { trainerId } = req.params;
+      const availability = await storage.getAvailability(trainerId);
+      res.json(availability);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   app.get("/api/trainer/schedule/:trainerId", async (req, res) => {
     try {
       const { trainerId } = req.params;
@@ -191,7 +202,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create a new client assigned to the trainer
   app.post("/api/trainer/create-client", async (req, res) => {
     try {
-      const { name, email, password, trainerId } = req.body;
+      const { name, email, password, trainerId, scheduledSlots } = req.body;
 
       if (!name || !email || !password || !trainerId) {
         return res.status(400).json({ message: "Name, email, password, and trainerId are required" });
@@ -214,6 +225,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: "client",
         trainerId,
       });
+
+      // Create sessions for scheduled slots (auto-approved since trainer is adding them)
+      if (scheduledSlots && Array.isArray(scheduledSlots) && scheduledSlots.length > 0) {
+        for (const slot of scheduledSlots) {
+          const { dayOfWeek, hour } = slot;
+          // Get next occurrence of this day
+          const dates = getNextDates(dayOfWeek, 4);
+          for (const date of dates) {
+            await storage.createSession({
+              trainerId,
+              clientId: user.id,
+              date: date.toISOString().split("T")[0],
+              startHour: hour,
+              status: "approved", // Auto-approved when trainer creates
+              bookedBy: "trainer",
+            });
+          }
+        }
+      }
 
       res.json({ id: user.id, name: user.name, email: user.email, role: user.role, trainerId: user.trainerId });
     } catch (error: any) {
