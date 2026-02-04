@@ -72,9 +72,9 @@ export default function AddAvailabilityScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       queryClient.invalidateQueries({ queryKey: ["/api/trainer/schedule"] });
       queryClient.invalidateQueries({ queryKey: ["/api/availability"] });
-      Alert.alert("Success", "Availability added successfully!", [
-        { text: "OK", onPress: () => navigation.goBack() },
-      ]);
+      Alert.alert("Success", "Availability added! You can add more or tap the X to close.");
+      // Reset form for adding more availability
+      setSelectedDays([]);
     },
     onError: (error: Error) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
