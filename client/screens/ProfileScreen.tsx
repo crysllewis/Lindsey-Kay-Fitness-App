@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { View, StyleSheet, Pressable, Alert, Text, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -12,6 +12,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
+import { ChangeTrainerModal } from "@/components/ChangeTrainerModal";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
 import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
@@ -64,6 +65,7 @@ export default function ProfileScreen() {
   const { theme, isDark } = useTheme();
   const { user, logout } = useAuth();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const [showChangeTrainerModal, setShowChangeTrainerModal] = useState(false);
 
   const handleLogout = async () => {
     if (Platform.OS === "web") {
@@ -179,6 +181,24 @@ export default function ProfileScreen() {
         </Animated.View>
       ) : null}
 
+      {user?.role === "client" ? (
+        <Animated.View entering={FadeInDown.delay(150).duration(400)}>
+          <Card style={styles.menuCard}>
+            <ThemedText
+              type="small"
+              style={[styles.sectionTitle, { color: theme.primary }]}
+            >
+              Client Settings
+            </ThemedText>
+            <MenuItem
+              icon="users"
+              label="Change Trainer"
+              onPress={() => setShowChangeTrainerModal(true)}
+            />
+          </Card>
+        </Animated.View>
+      ) : null}
+
       <Animated.View entering={FadeInDown.delay(200).duration(400)}>
         <Card style={styles.menuCard}>
           <ThemedText
@@ -211,6 +231,11 @@ export default function ProfileScreen() {
           />
         </Card>
       </Animated.View>
+
+      <ChangeTrainerModal
+        visible={showChangeTrainerModal}
+        onClose={() => setShowChangeTrainerModal(false)}
+      />
     </KeyboardAwareScrollViewCompat>
   );
 }

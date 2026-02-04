@@ -12,6 +12,7 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUserTrainer(userId: string, trainerId: string): Promise<User>;
   getTrainers(): Promise<User[]>;
   getAllTrainers(): Promise<User[]>;
   getClients(): Promise<User[]>;
@@ -144,6 +145,16 @@ export class MemStorage implements IStorage {
       createdAt: new Date(),
     };
     this.users.set(id, user);
+    return user;
+  }
+
+  async updateUserTrainer(userId: string, trainerId: string): Promise<User> {
+    const user = this.users.get(userId);
+    if (!user) {
+      throw new Error("User not found");
+    }
+    user.trainerId = trainerId;
+    this.users.set(userId, user);
     return user;
   }
 

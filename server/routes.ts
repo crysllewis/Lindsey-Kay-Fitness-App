@@ -61,6 +61,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update client's trainer
+  app.put("/api/user/:userId/trainer", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const { trainerId } = req.body;
+
+      if (!trainerId) {
+        return res.status(400).json({ message: "Trainer ID is required" });
+      }
+
+      const trainer = await storage.getUser(trainerId);
+      if (!trainer || trainer.role !== "trainer") {
+        return res.status(404).json({ message: "Trainer not found" });
+      }
+
+      const user = await storage.updateUserTrainer(userId, trainerId);
+      res.json({ id: user.id, name: user.name, email: user.email, role: user.role, trainerId: user.trainerId });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   app.post("/api/auth/login", async (req, res) => {
     try {
       const { email, password } = req.body;
