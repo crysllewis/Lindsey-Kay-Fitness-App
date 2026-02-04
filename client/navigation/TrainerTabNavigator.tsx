@@ -5,6 +5,7 @@ import { BlurView } from "expo-blur";
 import { Platform, StyleSheet } from "react-native";
 
 import TrainerScheduleScreen from "@/screens/trainer/TrainerScheduleScreen";
+import TrainerRequestsScreen from "@/screens/trainer/TrainerRequestsScreen";
 import TrainerClientsScreen from "@/screens/trainer/TrainerClientsScreen";
 import ProfileScreen from "@/screens/ProfileScreen";
 import { HeaderTitle } from "@/components/HeaderTitle";
@@ -14,6 +15,7 @@ import { BrandColors } from "@/constants/theme";
 
 export type TrainerTabParamList = {
   ScheduleTab: undefined;
+  RequestsTab: undefined;
   ClientsTab: undefined;
   ProfileTab: undefined;
 };
@@ -60,6 +62,17 @@ export default function TrainerTabNavigator() {
           headerTitle: () => <HeaderTitle title="My Schedule" />,
           tabBarIcon: ({ color, size }) => (
             <Feather name="calendar" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="RequestsTab"
+        component={TrainerRequestsScreen}
+        options={{
+          title: "Requests",
+          headerTitle: "Session Requests",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="bell" size={size} color={color} />
           ),
         }}
       />

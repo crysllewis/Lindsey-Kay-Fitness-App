@@ -207,6 +207,7 @@ export default function TrainerScheduleScreen() {
         clientId,
         date: date.toISOString(),
         startHour,
+        bookedBy: "trainer",
       });
     },
     onSuccess: () => {
