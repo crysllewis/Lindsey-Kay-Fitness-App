@@ -58,6 +58,28 @@ function SessionCard({
 }) {
   const { theme } = useTheme();
   const isPast = new Date(item.date) < new Date();
+  const isPending = item.status === "pending";
+
+  const getStatusBadge = () => {
+    if (isPending) {
+      return (
+        <View style={[styles.statusBadge, { backgroundColor: theme.primary + "30" }]}>
+          <Feather name="clock" size={12} color={theme.primary} />
+          <ThemedText type="small" style={{ color: theme.primary, fontWeight: "600" }}>
+            Pending Approval
+          </ThemedText>
+        </View>
+      );
+    }
+    return (
+      <View style={[styles.statusBadge, { backgroundColor: theme.success + "30" }]}>
+        <Feather name="check-circle" size={12} color={theme.success} />
+        <ThemedText type="small" style={{ color: theme.success, fontWeight: "600" }}>
+          Confirmed
+        </ThemedText>
+      </View>
+    );
+  };
 
   return (
     <Animated.View entering={FadeInDown.delay(index * 80).duration(400)}>
@@ -67,7 +89,7 @@ function SessionCard({
             <View style={[styles.calendarIcon, { backgroundColor: BrandColors.pink20 }]}>
               <Feather name="calendar" size={20} color={theme.primary} />
             </View>
-            <View>
+            <View style={styles.dateTextContainer}>
               <ThemedText type="body" style={{ fontWeight: "600" }}>
                 {formatDate(item.date)}
               </ThemedText>
@@ -82,6 +104,7 @@ function SessionCard({
               with {item.trainerName}
             </ThemedText>
           </View>
+          {getStatusBadge()}
         </View>
         {!isPast ? (
           <Pressable
@@ -93,7 +116,7 @@ function SessionCard({
             testID={`button-cancel-${item.id}`}
           >
             <ThemedText type="small" style={{ color: theme.error, fontWeight: "600" }}>
-              Cancel
+              {isPending ? "Withdraw" : "Cancel"}
             </ThemedText>
           </Pressable>
         ) : null}
@@ -113,13 +136,13 @@ function EmptyState() {
         resizeMode="contain"
       />
       <ThemedText type="h3" style={styles.emptyTitle}>
-        No Sessions Booked
+        No Sessions Yet
       </ThemedText>
       <ThemedText
         type="body"
         style={[styles.emptyText, { color: theme.textSecondary }]}
       >
-        Browse available times and book your first session.
+        Browse available times and request your first session.
       </ThemedText>
     </View>
   );
@@ -233,6 +256,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.md,
   },
+  dateTextContainer: {
+    flex: 1,
+  },
   calendarIcon: {
     width: 44,
     height: 44,
@@ -245,6 +271,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.xs,
     marginLeft: 56,
+  },
+  statusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.xs,
+    marginLeft: 56,
+    alignSelf: "flex-start",
   },
   cancelButton: {
     paddingHorizontal: Spacing.md,
