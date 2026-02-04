@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -39,9 +40,11 @@ interface TimeSlot {
   dayOfWeek: number;
   hour: number;
   availabilityId: string;
+  isNewAvailability?: boolean;
 }
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const WORKING_HOURS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 
 function formatHour(hour: number): string {
   const period = hour >= 12 ? "PM" : "AM";
@@ -60,30 +63,23 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
   const [password, setPassword] = useState("");
   const [selectedSlots, setSelectedSlots] = useState<TimeSlot[]>([]);
   const [error, setError] = useState("");
+  const [pendingSlot, setPendingSlot] = useState<{ dayOfWeek: number; hour: number } | null>(null);
 
-  const { data: availabilityData } = useQuery<Availability[]>({
+  const { data: availabilityData, refetch: refetchAvailability } = useQuery<Availability[]>({
     queryKey: [`/api/trainer/raw-availability/${user?.id}`],
     enabled: visible && !!user?.id,
   });
 
   const availability = availabilityData || [];
 
-  const groupedAvailability = DAYS.map((dayName, dayIndex) => {
-    const daySlots = availability.filter((a) => a.dayOfWeek === dayIndex);
-    const hours: { hour: number; availabilityId: string }[] = [];
-    
-    daySlots.forEach((slot) => {
-      for (let h = slot.startHour; h < slot.endHour; h++) {
-        hours.push({ hour: h, availabilityId: slot.id });
+  const isHourAvailable = (dayOfWeek: number, hour: number): { available: boolean; availabilityId: string | null } => {
+    for (const avail of availability) {
+      if (avail.dayOfWeek === dayOfWeek && hour >= avail.startHour && hour < avail.endHour) {
+        return { available: true, availabilityId: avail.id };
       }
-    });
-
-    return {
-      dayName,
-      dayIndex,
-      hours: hours.sort((a, b) => a.hour - b.hour),
-    };
-  }).filter((day) => day.hours.length > 0);
+    }
+    return { available: false, availabilityId: null };
+  };
 
   const resetForm = () => {
     setName("");
@@ -91,6 +87,7 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
     setPassword("");
     setSelectedSlots([]);
     setError("");
+    setPendingSlot(null);
   };
 
   const handleClose = () => {
@@ -102,12 +99,73 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
     return selectedSlots.some((s) => s.dayOfWeek === dayOfWeek && s.hour === hour);
   };
 
-  const toggleSlot = (dayOfWeek: number, hour: number, availabilityId: string) => {
+  const addAvailabilityMutation = useMutation({
+    mutationFn: async ({ dayOfWeek, hour }: { dayOfWeek: number; hour: number }) => {
+      const response = await apiRequest("POST", "/api/availability", {
+        trainerId: user?.id,
+        dayOfWeek,
+        startHour: hour,
+        endHour: hour + 1,
+        maxClients: 4,
+      });
+      return response.json();
+    },
+    onSuccess: async (newAvail, { dayOfWeek, hour }) => {
+      await refetchAvailability();
+      queryClient.invalidateQueries({ queryKey: ["/api/trainer/schedule"] });
+      setSelectedSlots([...selectedSlots, { 
+        dayOfWeek, 
+        hour, 
+        availabilityId: newAvail.id,
+        isNewAvailability: true 
+      }]);
+      setPendingSlot(null);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+    onError: (err: Error) => {
+      setError(err.message || "Failed to add availability");
+      setPendingSlot(null);
+    },
+  });
+
+  const handleSlotPress = (dayOfWeek: number, hour: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    
     if (isSlotSelected(dayOfWeek, hour)) {
       setSelectedSlots(selectedSlots.filter((s) => !(s.dayOfWeek === dayOfWeek && s.hour === hour)));
-    } else {
+      return;
+    }
+
+    const { available, availabilityId } = isHourAvailable(dayOfWeek, hour);
+    
+    if (available && availabilityId) {
       setSelectedSlots([...selectedSlots, { dayOfWeek, hour, availabilityId }]);
+    } else {
+      const dayName = DAYS[dayOfWeek];
+      const timeStr = formatHour(hour);
+      
+      if (Platform.OS === "web") {
+        const confirmed = window.confirm(
+          `${dayName} at ${timeStr} is not in your availability.\n\nWould you like to add it to your schedule?`
+        );
+        if (confirmed) {
+          addAvailabilityMutation.mutate({ dayOfWeek, hour });
+        }
+      } else {
+        Alert.alert(
+          "Add to Availability?",
+          `${dayName} at ${timeStr} is not currently in your availability schedule.\n\nWould you like to add this time slot to your weekly availability?`,
+          [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Add & Select",
+              onPress: () => {
+                addAvailabilityMutation.mutate({ dayOfWeek, hour });
+              },
+            },
+          ]
+        );
+      }
     }
   };
 
@@ -156,6 +214,8 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     createClientMutation.mutate();
   };
+
+  const newSlotsCount = selectedSlots.filter(s => s.isNewAvailability).length;
 
   return (
     <Modal
@@ -279,61 +339,91 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
             <ThemedText type="small" style={[styles.sectionLabel, { color: theme.primary }]}>
               Schedule Sessions (Optional)
             </ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.md }}>
-              Select recurring weekly time slots for this client.
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>
+              Select recurring weekly time slots. Tap any slot - if it's not in your availability, you'll be prompted to add it.
             </ThemedText>
 
-            {groupedAvailability.length === 0 ? (
-              <View style={styles.noAvailability}>
-                <Feather name="calendar" size={24} color={theme.textSecondary} />
-                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
-                  No availability set. Add your weekly schedule first from the Profile tab.
-                </ThemedText>
-              </View>
-            ) : (
-              groupedAvailability.map((day) => (
-                <View key={day.dayIndex} style={styles.daySection}>
+            {DAYS.slice(1, 6).map((dayName, idx) => {
+              const dayIndex = idx + 1;
+              return (
+                <View key={dayIndex} style={styles.daySection}>
                   <ThemedText type="body" style={{ fontWeight: "600", marginBottom: Spacing.sm }}>
-                    {day.dayName}
+                    {dayName}
                   </ThemedText>
                   <View style={styles.hoursGrid}>
-                    {day.hours.map(({ hour, availabilityId }) => {
-                      const selected = isSlotSelected(day.dayIndex, hour);
+                    {WORKING_HOURS.map((hour) => {
+                      const selected = isSlotSelected(dayIndex, hour);
+                      const { available } = isHourAvailable(dayIndex, hour);
+                      
                       return (
                         <Pressable
-                          key={`${day.dayIndex}-${hour}`}
+                          key={`${dayIndex}-${hour}`}
                           style={[
                             styles.hourChip,
                             {
-                              backgroundColor: selected ? theme.primary : theme.backgroundRoot,
-                              borderColor: selected ? theme.primary : theme.border,
+                              backgroundColor: selected 
+                                ? theme.primary 
+                                : available 
+                                  ? theme.backgroundRoot 
+                                  : theme.backgroundDefault,
+                              borderColor: selected 
+                                ? theme.primary 
+                                : available 
+                                  ? theme.border 
+                                  : theme.border,
+                              borderStyle: available ? "solid" : "dashed",
                             },
                           ]}
-                          onPress={() => toggleSlot(day.dayIndex, hour, availabilityId)}
-                          testID={`slot-${day.dayIndex}-${hour}`}
+                          onPress={() => handleSlotPress(dayIndex, hour)}
+                          testID={`slot-${dayIndex}-${hour}`}
                         >
-                          <ThemedText
-                            type="small"
-                            style={{
-                              color: selected ? BrandColors.creamWhite : theme.text,
-                              fontWeight: selected ? "600" : "400",
-                            }}
-                          >
-                            {formatHour(hour)}
-                          </ThemedText>
+                          <View style={styles.hourChipContent} pointerEvents="none">
+                            <ThemedText
+                              type="small"
+                              style={{
+                                color: selected 
+                                  ? BrandColors.creamWhite 
+                                  : available 
+                                    ? theme.text 
+                                    : theme.textSecondary,
+                                fontWeight: selected ? "600" : "400",
+                              }}
+                            >
+                              {formatHour(hour)}
+                            </ThemedText>
+                            {!available && !selected ? (
+                              <Feather name="plus" size={10} color={theme.textSecondary} />
+                            ) : null}
+                          </View>
                         </Pressable>
                       );
                     })}
                   </View>
                 </View>
-              ))
-            )}
+              );
+            })}
+
+            <View style={[styles.legendContainer, { borderTopColor: theme.border }]}>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: theme.backgroundRoot, borderColor: theme.border }]} />
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>Available</ThemedText>
+              </View>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: theme.backgroundDefault, borderColor: theme.border, borderStyle: "dashed" }]} />
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>Not set</ThemedText>
+              </View>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: theme.primary }]} />
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>Selected</ThemedText>
+              </View>
+            </View>
 
             {selectedSlots.length > 0 ? (
               <View style={[styles.selectedCount, { backgroundColor: BrandColors.pink10 }]}>
                 <Feather name="check-circle" size={16} color={theme.primary} />
                 <ThemedText type="small" style={{ color: theme.primary }}>
                   {selectedSlots.length} session{selectedSlots.length !== 1 ? "s" : ""} selected
+                  {newSlotsCount > 0 ? ` (${newSlotsCount} new to calendar)` : ""}
                 </ThemedText>
               </View>
             ) : null}
@@ -362,10 +452,10 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
             style={[
               styles.submitButton,
               { backgroundColor: theme.primary },
-              createClientMutation.isPending && styles.buttonDisabled,
+              (createClientMutation.isPending || addAvailabilityMutation.isPending) && styles.buttonDisabled,
             ]}
             onPress={handleSubmit}
-            disabled={createClientMutation.isPending}
+            disabled={createClientMutation.isPending || addAvailabilityMutation.isPending}
             testID="button-submit-create-client"
           >
             {createClientMutation.isPending ? (
@@ -444,23 +534,42 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Outfit_400Regular",
   },
-  noAvailability: {
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.lg,
-  },
   daySection: {
     marginBottom: Spacing.md,
   },
   hoursGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: Spacing.sm,
+    gap: Spacing.xs,
   },
   hourChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1,
+  },
+  hourChipContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  legendContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: Spacing.lg,
+    paddingTop: Spacing.md,
+    marginTop: Spacing.sm,
+    borderTopWidth: 1,
+  },
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+  },
+  legendDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
     borderWidth: 1,
   },
   selectedCount: {
