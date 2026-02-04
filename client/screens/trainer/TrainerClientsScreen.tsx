@@ -88,7 +88,7 @@ function EmptyState() {
         type="body"
         style={[styles.emptyText, { color: theme.textSecondary }]}
       >
-        Once clients book sessions with you, they'll appear here.
+        Once clients have registered, they'll appear here.
       </ThemedText>
     </View>
   );
