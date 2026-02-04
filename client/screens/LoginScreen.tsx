@@ -37,7 +37,9 @@ type UserRole = "trainer" | "client";
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
-  const { login, register } = useAuth();
+  const { login, register, demoLogin } = useAuth();
+  const [showDemoOptions, setShowDemoOptions] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
 
   const [mode, setMode] = useState<Mode>("login");
   const [name, setName] = useState("");
@@ -98,6 +100,24 @@ export default function LoginScreen() {
   const toggleMode = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setMode(mode === "login" ? "register" : "login");
+  };
+
+  const handleDemoLogin = async (demoRole: UserRole) => {
+    setDemoLoading(true);
+    try {
+      await demoLogin(demoRole);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error: any) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert("Error", error.message || "Failed to start demo");
+    } finally {
+      setDemoLoading(false);
+    }
+  };
+
+  const toggleDemoOptions = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowDemoOptions(!showDemoOptions);
   };
 
   return (
@@ -316,6 +336,88 @@ export default function LoginScreen() {
             <ThemedText type="link">{mode === "login" ? "Sign Up" : "Sign In"}</ThemedText>
           </ThemedText>
         </Pressable>
+
+        <View style={styles.dividerContainer}>
+          <View style={[styles.divider, { backgroundColor: theme.border }]} />
+          <ThemedText type="small" style={{ color: theme.textSecondary, paddingHorizontal: Spacing.md }}>
+            or
+          </ThemedText>
+          <View style={[styles.divider, { backgroundColor: theme.border }]} />
+        </View>
+
+        <Pressable onPress={toggleDemoOptions} style={styles.demoButton} testID="button-try-demo">
+          <Feather name="play-circle" size={18} color={theme.primary} />
+          <ThemedText type="body" style={{ color: theme.primary, fontWeight: "600" }}>
+            Try Demo
+          </ThemedText>
+          <Feather 
+            name={showDemoOptions ? "chevron-up" : "chevron-down"} 
+            size={18} 
+            color={theme.primary} 
+          />
+        </Pressable>
+
+        {showDemoOptions ? (
+          <View style={styles.demoOptions}>
+            <Pressable
+              onPress={() => handleDemoLogin("trainer")}
+              style={[
+                styles.demoOption,
+                { 
+                  backgroundColor: theme.backgroundDefault,
+                  borderColor: BrandColors.pink30,
+                }
+              ]}
+              disabled={demoLoading}
+              testID="button-demo-trainer"
+            >
+              {demoLoading ? (
+                <ActivityIndicator size="small" color={theme.primary} />
+              ) : (
+                <>
+                  <Feather name="award" size={20} color={theme.primary} />
+                  <View style={styles.demoOptionText}>
+                    <ThemedText type="body" style={{ fontWeight: "600" }}>
+                      Demo as Trainer
+                    </ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                      Manage schedule & clients
+                    </ThemedText>
+                  </View>
+                </>
+              )}
+            </Pressable>
+
+            <Pressable
+              onPress={() => handleDemoLogin("client")}
+              style={[
+                styles.demoOption,
+                { 
+                  backgroundColor: theme.backgroundDefault,
+                  borderColor: BrandColors.pink30,
+                }
+              ]}
+              disabled={demoLoading}
+              testID="button-demo-client"
+            >
+              {demoLoading ? (
+                <ActivityIndicator size="small" color={theme.primary} />
+              ) : (
+                <>
+                  <Feather name="user" size={20} color={theme.primary} />
+                  <View style={styles.demoOptionText}>
+                    <ThemedText type="body" style={{ fontWeight: "600" }}>
+                      Demo as Client
+                    </ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                      Browse & book sessions
+                    </ThemedText>
+                  </View>
+                </>
+              )}
+            </Pressable>
+          </View>
+        ) : null}
       </Animated.View>
     </ThemedView>
   );
@@ -442,5 +544,36 @@ const styles = StyleSheet.create({
   toggleButton: {
     alignItems: "center",
     paddingVertical: Spacing.md,
+  },
+  dividerContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginVertical: Spacing.md,
+  },
+  divider: {
+    flex: 1,
+    height: 1,
+  },
+  demoButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+  },
+  demoOptions: {
+    gap: Spacing.md,
+  },
+  demoOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+  },
+  demoOptionText: {
+    flex: 1,
+    gap: 2,
   },
 });

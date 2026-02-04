@@ -31,15 +31,95 @@ export interface IStorage {
   updateSessionStatus(id: string, status: string): Promise<Session>;
 }
 
+const DEMO_TRAINER_ID = "demo-trainer-001";
+const DEMO_CLIENT_ID = "demo-client-001";
+
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
   private availability: Map<string, Availability>;
   private sessions: Map<string, Session>;
+  private demoSeeded: boolean = false;
 
   constructor() {
     this.users = new Map();
     this.availability = new Map();
     this.sessions = new Map();
+  }
+
+  async seedDemoData(): Promise<void> {
+    if (this.demoSeeded) return;
+    this.demoSeeded = true;
+
+    const demoTrainer: User = {
+      id: DEMO_TRAINER_ID,
+      name: "Lindsey Kay",
+      email: "demo.trainer@lindseykay.fitness",
+      password: "demo",
+      role: "trainer",
+      trainerId: null,
+      createdAt: new Date(),
+    };
+
+    const demoClient: User = {
+      id: DEMO_CLIENT_ID,
+      name: "Alex Demo",
+      email: "demo.client@lindseykay.fitness",
+      password: "demo",
+      role: "client",
+      trainerId: DEMO_TRAINER_ID,
+      createdAt: new Date(),
+    };
+
+    this.users.set(DEMO_TRAINER_ID, demoTrainer);
+    this.users.set(DEMO_CLIENT_ID, demoClient);
+
+    const days = [1, 2, 3, 4, 5];
+    const hours = [9, 10, 11, 14, 15, 16, 17];
+    
+    days.forEach((day) => {
+      hours.forEach((hour) => {
+        const availId = `demo-avail-${day}-${hour}`;
+        this.availability.set(availId, {
+          id: availId,
+          trainerId: DEMO_TRAINER_ID,
+          dayOfWeek: day,
+          startHour: hour,
+          endHour: hour + 1,
+          maxClients: 4,
+          isActive: true,
+        });
+      });
+    });
+
+    const today = new Date();
+    const sessionDates = [
+      { daysFromNow: 1, hour: 10, status: "approved" },
+      { daysFromNow: 2, hour: 14, status: "pending" },
+      { daysFromNow: 3, hour: 11, status: "approved" },
+      { daysFromNow: 5, hour: 15, status: "approved" },
+    ];
+
+    sessionDates.forEach((s, i) => {
+      const sessionDate = new Date(today);
+      sessionDate.setDate(today.getDate() + s.daysFromNow);
+      sessionDate.setHours(s.hour, 0, 0, 0);
+      
+      const sessionId = `demo-session-${i}`;
+      this.sessions.set(sessionId, {
+        id: sessionId,
+        trainerId: DEMO_TRAINER_ID,
+        clientId: DEMO_CLIENT_ID,
+        date: sessionDate,
+        startHour: s.hour,
+        status: s.status,
+        createdAt: new Date(),
+      });
+    });
+  }
+
+  getDemoUser(role: "trainer" | "client"): User | undefined {
+    if (role === "trainer") return this.users.get(DEMO_TRAINER_ID);
+    return this.users.get(DEMO_CLIENT_ID);
   }
 
   async getUser(id: string): Promise<User | undefined> {

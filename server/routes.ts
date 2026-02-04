@@ -80,6 +80,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/auth/demo", async (req, res) => {
+    try {
+      const { role } = req.body;
+      if (!role || !["trainer", "client"].includes(role)) {
+        return res.status(400).json({ message: "Role must be 'trainer' or 'client'" });
+      }
+
+      await storage.seedDemoData();
+      const user = storage.getDemoUser(role);
+      
+      if (!user) {
+        return res.status(500).json({ message: "Failed to load demo user" });
+      }
+
+      res.json({ 
+        id: user.id, 
+        name: user.name, 
+        email: user.email, 
+        role: user.role,
+        isDemo: true 
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   app.get("/api/trainer/schedule/:trainerId", async (req, res) => {
     try {
       const { trainerId } = req.params;

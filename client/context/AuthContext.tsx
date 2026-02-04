@@ -17,6 +17,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string, role: UserRole, trainerId?: string) => Promise<void>;
+  demoLogin: (role: UserRole) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -57,13 +58,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await AsyncStorage.setItem("user", JSON.stringify(userData));
   };
 
+  const demoLogin = async (role: UserRole) => {
+    const response = await apiRequest("POST", "/api/auth/demo", { role });
+    const userData = await response.json();
+    setUser(userData);
+    await AsyncStorage.setItem("user", JSON.stringify(userData));
+  };
+
   const logout = async () => {
     setUser(null);
     await AsyncStorage.removeItem("user");
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, login, register, demoLogin, logout }}>
       {children}
     </AuthContext.Provider>
   );
