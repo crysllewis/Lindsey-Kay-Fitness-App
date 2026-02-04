@@ -1,5 +1,5 @@
 import React from "react";
-import { View, StyleSheet, Pressable, Alert } from "react-native";
+import { View, StyleSheet, Pressable, Alert, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -99,9 +99,9 @@ export default function ProfileScreen() {
         <View style={styles.profileHeader}>
           <View style={[styles.avatarGlow, { shadowColor: BrandColors.hotPink }]}>
             <View style={[styles.avatar, { backgroundColor: BrandColors.pink20 }]}>
-              <ThemedText type="hero" style={{ color: BrandColors.hotPink }}>
+              <Text style={{ color: BrandColors.hotPink, fontSize: 48, fontFamily: "Outfit_700Bold" }}>
                 {user?.name?.charAt(0).toUpperCase() || "U"}
-              </ThemedText>
+              </Text>
             </View>
           </View>
           <ThemedText type="h2" style={styles.name}>
