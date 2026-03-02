@@ -39,7 +39,8 @@ interface AvailableSlot {
 }
 
 function formatDate(dateStr: string): string {
-  const date = new Date(dateStr);
+  const parts = dateStr.split("-");
+  const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   return date.toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
