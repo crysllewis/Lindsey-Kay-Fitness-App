@@ -412,11 +412,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/availability", async (req, res) => {
     try {
       const filterTrainerId = req.query.trainerId as string | undefined;
+      const filterClientId = req.query.clientId as string | undefined;
       const allAvailability = await storage.getAllAvailability();
       const filtered = filterTrainerId 
         ? allAvailability.filter(a => a.trainerId === filterTrainerId)
         : allAvailability;
       const slots: any[] = [];
+
+      let clientSessionType: number | null = null;
+      const weekSessionCounts = new Map<string, number>();
+
+      if (filterClientId) {
+        const client = await storage.getUser(filterClientId);
+        clientSessionType = client?.sessionType ?? 2;
+      }
 
       for (const avail of filtered) {
         const trainer = await storage.getUser(avail.trainerId);
@@ -424,6 +433,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         for (const date of dates) {
           if (date < new Date()) continue;
+
+          const dateStr = date.toISOString().split("T")[0];
+
+          if (filterClientId && clientSessionType !== null) {
+            const { weekStart, weekEnd } = getWeekBounds(date);
+            const weekKey = weekStart.toISOString().split("T")[0];
+
+            if (!weekSessionCounts.has(weekKey)) {
+              const weekSessions = await storage.getSessionsInWeek(filterClientId, weekStart, weekEnd);
+              weekSessionCounts.set(weekKey, weekSessions.length);
+            }
+
+            if (weekSessionCounts.get(weekKey)! >= clientSessionType) {
+              continue;
+            }
+          }
 
           for (let hour = avail.startHour; hour < avail.endHour; hour++) {
             const sessionsForSlot = await storage.getSessionsBySlot(
@@ -433,13 +458,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
             );
 
             const approvedSessions = sessionsForSlot.filter(s => s.status === "approved");
+
+            if (filterClientId) {
+              const clientAlreadyBooked = approvedSessions.some(s => s.clientId === filterClientId);
+              if (clientAlreadyBooked) continue;
+            }
+
             const spotsLeft = avail.maxClients - approvedSessions.length;
             if (spotsLeft > 0) {
               slots.push({
                 id: avail.id,
                 trainerId: avail.trainerId,
                 trainerName: trainer?.name || "Unknown",
-                date: date.toISOString().split("T")[0],
+                date: dateStr,
                 dayOfWeek: date.getDay(),
                 startHour: hour,
                 spotsLeft,
