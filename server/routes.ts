@@ -180,7 +180,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const clients = await Promise.all(
             sessionsForSlot.map(async (s) => {
               const client = await storage.getUser(s.clientId);
-              return { id: s.clientId, name: client?.name || "Unknown" };
+              return { id: s.clientId, name: client?.name || "Unknown", sessionId: s.id };
             })
           );
 
