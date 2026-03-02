@@ -10,6 +10,7 @@ interface User {
   email: string;
   role: UserRole;
   trainerId?: string | null;
+  sessionType?: number | null;
 }
 
 interface AuthContextType {

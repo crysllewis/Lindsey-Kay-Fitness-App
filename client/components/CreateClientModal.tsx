@@ -61,6 +61,7 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [sessionType, setSessionType] = useState<2 | 3>(2);
   const [selectedSlots, setSelectedSlots] = useState<TimeSlot[]>([]);
   const [error, setError] = useState("");
   const [pendingSlot, setPendingSlot] = useState<{ dayOfWeek: number; hour: number } | null>(null);
@@ -85,6 +86,7 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
     setName("");
     setEmail("");
     setPassword("");
+    setSessionType(2);
     setSelectedSlots([]);
     setError("");
     setPendingSlot(null);
@@ -136,10 +138,17 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
       return;
     }
 
+    if (selectedSlots.length >= sessionType) {
+      setError(`${sessionType}X clients can only have ${sessionType} sessions per week`);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
+
     const { available, availabilityId } = isHourAvailable(dayOfWeek, hour);
     
     if (available && availabilityId) {
       setSelectedSlots([...selectedSlots, { dayOfWeek, hour, availabilityId }]);
+      setError("");
     } else {
       const dayName = DAYS[dayOfWeek];
       const timeStr = formatHour(hour);
@@ -176,6 +185,7 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
         email,
         password,
         trainerId: user?.id,
+        sessionType,
         scheduledSlots: selectedSlots,
       });
       return response.json();
@@ -337,10 +347,90 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
 
           <Card style={styles.formCard}>
             <ThemedText type="small" style={[styles.sectionLabel, { color: theme.primary }]}>
-              Schedule Sessions (Optional)
+              Session Type
             </ThemedText>
             <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>
-              Select recurring weekly time slots. Tap any slot - if it's not in your availability, you'll be prompted to add it.
+              How many sessions per week for this client?
+            </ThemedText>
+            <View style={styles.sessionTypeToggle}>
+              <Pressable
+                style={[
+                  styles.sessionTypeOption,
+                  {
+                    backgroundColor: sessionType === 2 ? theme.primary : theme.backgroundRoot,
+                    borderColor: sessionType === 2 ? theme.primary : theme.border,
+                  },
+                ]}
+                onPress={() => {
+                  setSessionType(2);
+                  if (selectedSlots.length > 2) {
+                    setSelectedSlots(selectedSlots.slice(0, 2));
+                  }
+                  setError("");
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+                testID="button-session-type-2x"
+              >
+                <ThemedText
+                  type="h4"
+                  style={{
+                    color: sessionType === 2 ? BrandColors.creamWhite : theme.text,
+                    fontWeight: "700",
+                  }}
+                >
+                  2X
+                </ThemedText>
+                <ThemedText
+                  type="small"
+                  style={{
+                    color: sessionType === 2 ? BrandColors.creamWhite : theme.textSecondary,
+                  }}
+                >
+                  per week
+                </ThemedText>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.sessionTypeOption,
+                  {
+                    backgroundColor: sessionType === 3 ? theme.primary : theme.backgroundRoot,
+                    borderColor: sessionType === 3 ? theme.primary : theme.border,
+                  },
+                ]}
+                onPress={() => {
+                  setSessionType(3);
+                  setError("");
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+                testID="button-session-type-3x"
+              >
+                <ThemedText
+                  type="h4"
+                  style={{
+                    color: sessionType === 3 ? BrandColors.creamWhite : theme.text,
+                    fontWeight: "700",
+                  }}
+                >
+                  3X
+                </ThemedText>
+                <ThemedText
+                  type="small"
+                  style={{
+                    color: sessionType === 3 ? BrandColors.creamWhite : theme.textSecondary,
+                  }}
+                >
+                  per week
+                </ThemedText>
+              </Pressable>
+            </View>
+          </Card>
+
+          <Card style={styles.formCard}>
+            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.primary }]}>
+              Schedule Sessions
+            </ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>
+              Select {sessionType} recurring weekly time slots. Tap any slot - if it's not in your availability, you'll be prompted to add it.
             </ThemedText>
 
             {DAYS.slice(1, 6).map((dayName, idx) => {
@@ -533,6 +623,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     fontSize: 16,
     fontFamily: "Outfit_400Regular",
+  },
+  sessionTypeToggle: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  sessionTypeOption: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1.5,
+    gap: 2,
   },
   daySection: {
     marginBottom: Spacing.md,

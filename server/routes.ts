@@ -19,6 +19,18 @@ function getNextDates(dayOfWeek: number, weeks: number = 4): Date[] {
   return dates;
 }
 
+function getWeekBounds(date: Date): { weekStart: Date; weekEnd: Date } {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  const dayOfWeek = d.getDay();
+  const weekStart = new Date(d);
+  weekStart.setDate(d.getDate() - dayOfWeek);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 6);
+  weekEnd.setHours(23, 59, 59, 999);
+  return { weekStart, weekEnd };
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/register", async (req, res) => {
     try {
@@ -96,7 +108,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
-      res.json({ id: user.id, name: user.name, email: user.email, role: user.role });
+      res.json({ id: user.id, name: user.name, email: user.email, role: user.role, trainerId: user.trainerId, sessionType: user.sessionType });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
@@ -121,6 +133,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         name: user.name, 
         email: user.email, 
         role: user.role,
+        trainerId: user.trainerId,
+        sessionType: user.sessionType,
         isDemo: true 
       });
     } catch (error: any) {
@@ -199,13 +213,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Create a new client assigned to the trainer
   app.post("/api/trainer/create-client", async (req, res) => {
     try {
-      const { name, email, password, trainerId, scheduledSlots } = req.body;
+      const { name, email, password, trainerId, sessionType, scheduledSlots } = req.body;
 
       if (!name || !email || !password || !trainerId) {
         return res.status(400).json({ message: "Name, email, password, and trainerId are required" });
+      }
+
+      const clientSessionType = sessionType === 3 ? 3 : 2;
+
+      if (scheduledSlots && scheduledSlots.length > clientSessionType) {
+        return res.status(400).json({ 
+          message: `A ${clientSessionType}X client can only have ${clientSessionType} sessions per week` 
+        });
       }
 
       const existing = await storage.getUserByEmail(email);
@@ -224,13 +245,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         password,
         role: "client",
         trainerId,
+        sessionType: clientSessionType,
       });
 
-      // Create sessions for scheduled slots (auto-approved since trainer is adding them)
       if (scheduledSlots && Array.isArray(scheduledSlots) && scheduledSlots.length > 0) {
         for (const slot of scheduledSlots) {
           const { dayOfWeek, hour } = slot;
-          // Get next occurrence of this day
           const dates = getNextDates(dayOfWeek, 4);
           for (const date of dates) {
             await storage.createSession({
@@ -238,14 +258,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
               clientId: user.id,
               date: date.toISOString().split("T")[0],
               startHour: hour,
-              status: "approved", // Auto-approved when trainer creates
-              bookedBy: "trainer",
-            });
+            }, "approved");
           }
         }
       }
 
-      res.json({ id: user.id, name: user.name, email: user.email, role: user.role, trainerId: user.trainerId });
+      res.json({ id: user.id, name: user.name, email: user.email, role: user.role, trainerId: user.trainerId, sessionType: user.sessionType });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
@@ -362,10 +380,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/availability", async (req, res) => {
     try {
+      const filterTrainerId = req.query.trainerId as string | undefined;
       const allAvailability = await storage.getAllAvailability();
+      const filtered = filterTrainerId 
+        ? allAvailability.filter(a => a.trainerId === filterTrainerId)
+        : allAvailability;
       const slots: any[] = [];
 
-      for (const avail of allAvailability) {
+      for (const avail of filtered) {
         const trainer = await storage.getUser(avail.trainerId);
         const dates = getNextDates(avail.dayOfWeek, 4);
 
@@ -379,7 +401,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               hour
             );
 
-            const spotsLeft = avail.maxClients - sessionsForSlot.length;
+            const approvedSessions = sessionsForSlot.filter(s => s.status === "approved");
+            const spotsLeft = avail.maxClients - approvedSessions.length;
             if (spotsLeft > 0) {
               slots.push({
                 id: avail.id,
@@ -449,28 +472,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
         startHour
       );
 
-      const allAvailability = await storage.getAllAvailability();
-      const trainerAvail = allAvailability.find(
-        (a) => a.trainerId === trainerId && a.dayOfWeek === sessionDate.getDay()
+      const trainerAvail = (await storage.getAvailability(trainerId)).find(
+        (a) => a.dayOfWeek === sessionDate.getDay() && startHour >= a.startHour && startHour < a.endHour
       );
 
       if (!trainerAvail) {
         return res.status(400).json({ message: "Trainer not available at this time" });
       }
 
-      // Only count approved sessions toward the max
       const approvedSessions = existingSessions.filter(s => s.status === "approved");
       if (approvedSessions.length >= trainerAvail.maxClients) {
         return res.status(400).json({ message: "This time slot is full" });
       }
 
-      const alreadyBooked = existingSessions.find((s) => s.clientId === clientId);
+      const alreadyBooked = existingSessions.find((s) => s.clientId === clientId && ["pending", "approved"].includes(s.status));
       if (alreadyBooked) {
         return res.status(400).json({ message: "You already have a session at this time" });
       }
 
-      // If trainer is booking, auto-approve; if client is requesting, set to pending
-      const status = bookedBy === "trainer" ? "approved" : "pending";
+      const client = await storage.getUser(clientId);
+      const sessionType = client?.sessionType ?? 2;
+      
+      const { weekStart, weekEnd } = getWeekBounds(sessionDate);
+      const weekSessions = await storage.getSessionsInWeek(clientId, weekStart, weekEnd);
+      const activeWeekSessions = weekSessions.filter(s => ["pending", "approved"].includes(s.status));
+
+      if (activeWeekSessions.length >= sessionType) {
+        return res.status(400).json({ 
+          message: `Weekly limit reached. ${sessionType}X clients can only have ${sessionType} sessions per week (Sun-Sat).` 
+        });
+      }
+
+      const status = bookedBy === "trainer" ? "approved" : "approved";
       
       const session = await storage.createSession({
         trainerId,
@@ -534,6 +567,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       await storage.deleteSession(req.params.id);
       res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.post("/api/trainer/transfer-clients", async (req, res) => {
+    try {
+      const { fromTrainerId, toTrainerId } = req.body;
+
+      if (!fromTrainerId || !toTrainerId) {
+        return res.status(400).json({ message: "Both fromTrainerId and toTrainerId are required" });
+      }
+
+      const fromTrainer = await storage.getUser(fromTrainerId);
+      const toTrainer = await storage.getUser(toTrainerId);
+
+      if (!fromTrainer || fromTrainer.role !== "trainer") {
+        return res.status(404).json({ message: "Source trainer not found" });
+      }
+      if (!toTrainer || toTrainer.role !== "trainer") {
+        return res.status(404).json({ message: "Destination trainer not found" });
+      }
+
+      await storage.transferClients(fromTrainerId, toTrainerId);
+      res.json({ success: true, message: `All clients transferred to ${toTrainer.name}` });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.get("/api/client/week-sessions/:clientId", async (req, res) => {
+    try {
+      const { clientId } = req.params;
+      const dateStr = req.query.date as string;
+      const date = dateStr ? new Date(dateStr) : new Date();
+      const { weekStart, weekEnd } = getWeekBounds(date);
+      const sessions = await storage.getSessionsInWeek(clientId, weekStart, weekEnd);
+      const activeSessions = sessions.filter(s => ["pending", "approved"].includes(s.status));
+      
+      const client = await storage.getUser(clientId);
+      const sessionType = client?.sessionType ?? 2;
+
+      res.json({
+        sessions: activeSessions.length,
+        max: sessionType,
+        remaining: Math.max(0, sessionType - activeSessions.length),
+        weekStart: weekStart.toISOString(),
+        weekEnd: weekEnd.toISOString(),
+      });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }

@@ -7,6 +7,7 @@ import {
   RefreshControl,
   Image,
   Alert,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -185,18 +186,25 @@ export default function ClientSessionsScreen() {
   }, [refetch]);
 
   const handleCancel = (sessionId: string) => {
-    Alert.alert(
-      "Cancel Session",
-      "Are you sure you want to cancel this session?",
-      [
-        { text: "Keep Session", style: "cancel" },
-        {
-          text: "Cancel Session",
-          style: "destructive",
-          onPress: () => cancelMutation.mutate(sessionId),
-        },
-      ]
-    );
+    if (Platform.OS === "web") {
+      const confirmed = window.confirm("Cancel this session? You can reschedule within the same week.");
+      if (confirmed) {
+        cancelMutation.mutate(sessionId);
+      }
+    } else {
+      Alert.alert(
+        "Cancel Session",
+        "Cancel this session? You can reschedule within the same week.",
+        [
+          { text: "Keep Session", style: "cancel" },
+          {
+            text: "Cancel Session",
+            style: "destructive",
+            onPress: () => cancelMutation.mutate(sessionId),
+          },
+        ]
+      );
+    }
   };
 
   const sessions = sessionsData || [];

@@ -8,6 +8,7 @@ import {
   Image,
   Alert,
   ScrollView,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -125,7 +126,7 @@ function SlotCard({
             testID={`button-request-${item.id}`}
           >
             <ThemedText type="small" style={{ color: BrandColors.creamWhite, fontWeight: "600" }}>
-              Request
+              Book
             </ThemedText>
           </Pressable>
         </View>
@@ -168,7 +169,15 @@ export default function BrowseScreen() {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
 
   const { data: slotsData, refetch, isLoading } = useQuery<AvailableSlot[]>({
-    queryKey: ["/api/availability"],
+    queryKey: ["/api/availability", user?.trainerId],
+    queryFn: async () => {
+      const url = user?.trainerId 
+        ? `/api/availability?trainerId=${user.trainerId}`
+        : "/api/availability";
+      const res = await fetch(new URL(url, (await import("@/lib/query-client")).getApiUrl()).toString());
+      if (!res.ok) throw new Error("Failed to fetch availability");
+      return res.json();
+    },
     enabled: !!user?.id,
   });
 
@@ -183,13 +192,21 @@ export default function BrowseScreen() {
     },
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert("Request Sent", "Your session request has been sent to the trainer for approval.");
+      if (Platform.OS === "web") {
+        window.alert("Session booked successfully!");
+      } else {
+        Alert.alert("Booked", "Your session has been confirmed.");
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/availability"] });
       queryClient.invalidateQueries({ queryKey: ["/api/client/sessions"] });
     },
     onError: (error: Error) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Error", error.message || "Failed to send request. Please try again.");
+      if (Platform.OS === "web") {
+        window.alert(error.message || "Failed to book session.");
+      } else {
+        Alert.alert("Error", error.message || "Failed to book session. Please try again.");
+      }
     },
   });
 
@@ -201,17 +218,26 @@ export default function BrowseScreen() {
   }, [refetch]);
 
   const handleBook = (slot: AvailableSlot) => {
-    Alert.alert(
-      "Request Session",
-      `Request session on ${formatDate(slot.date)} at ${formatHour(slot.startHour)}? The trainer will need to approve your request.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Request",
-          onPress: () => bookMutation.mutate(slot),
-        },
-      ]
-    );
+    if (Platform.OS === "web") {
+      const confirmed = window.confirm(
+        `Book session on ${formatDate(slot.date)} at ${formatHour(slot.startHour)}?`
+      );
+      if (confirmed) {
+        bookMutation.mutate(slot);
+      }
+    } else {
+      Alert.alert(
+        "Book Session",
+        `Book session on ${formatDate(slot.date)} at ${formatHour(slot.startHour)}?`,
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Book",
+            onPress: () => bookMutation.mutate(slot),
+          },
+        ]
+      );
+    }
   };
 
   const slots = slotsData || [];

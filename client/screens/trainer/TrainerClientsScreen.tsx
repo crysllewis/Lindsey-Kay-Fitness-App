@@ -29,6 +29,7 @@ interface Client {
   name: string;
   email: string;
   totalSessions: number;
+  sessionType: number;
 }
 
 function ClientCard({
@@ -61,9 +62,16 @@ function ClientCard({
               </ThemedText>
             </View>
             <View style={styles.clientDetails}>
-              <ThemedText type="body" style={{ fontWeight: "600" }}>
-                {item.name}
-              </ThemedText>
+              <View style={styles.clientNameRow}>
+                <ThemedText type="body" style={{ fontWeight: "600" }}>
+                  {item.name}
+                </ThemedText>
+                <View style={[styles.sessionTypeBadge, { backgroundColor: theme.primary + "25" }]}>
+                  <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700", fontSize: 11 }}>
+                    {item.sessionType || 2}X
+                  </ThemedText>
+                </View>
+              </View>
               <ThemedText type="small" style={{ color: theme.textSecondary }}>
                 {item.totalSessions} {item.totalSessions === 1 ? "session" : "sessions"}
               </ThemedText>
@@ -301,6 +309,17 @@ const styles = StyleSheet.create({
   },
   clientDetails: {
     gap: 2,
+    flex: 1,
+  },
+  clientNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  sessionTypeBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.xs,
   },
   contactButton: {
     width: 40,

@@ -13,6 +13,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
 import { ChangeTrainerModal } from "@/components/ChangeTrainerModal";
+import { TransferClientsModal } from "@/components/TransferClientsModal";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
 import { Spacing, BorderRadius, BrandColors } from "@/constants/theme";
@@ -66,6 +67,7 @@ export default function ProfileScreen() {
   const { user, logout } = useAuth();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [showChangeTrainerModal, setShowChangeTrainerModal] = useState(false);
+  const [showTransferModal, setShowTransferModal] = useState(false);
 
   const handleLogout = async () => {
     if (Platform.OS === "web") {
@@ -177,6 +179,12 @@ export default function ProfileScreen() {
               label="Manage Availability"
               onPress={handleManageAvailability}
             />
+            <MenuItem
+              icon="arrow-right"
+              label="Transfer All Clients"
+              onPress={() => setShowTransferModal(true)}
+              color={theme.error}
+            />
           </Card>
         </Animated.View>
       ) : null}
@@ -235,6 +243,10 @@ export default function ProfileScreen() {
       <ChangeTrainerModal
         visible={showChangeTrainerModal}
         onClose={() => setShowChangeTrainerModal(false)}
+      />
+      <TransferClientsModal
+        visible={showTransferModal}
+        onClose={() => setShowTransferModal(false)}
       />
     </KeyboardAwareScrollViewCompat>
   );

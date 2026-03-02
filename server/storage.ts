@@ -27,9 +27,13 @@ export interface IStorage {
   getSessionsBySlot(trainerId: string, date: Date, startHour: number): Promise<Session[]>;
   createSession(session: InsertSession, status?: string): Promise<Session>;
   deleteSession(id: string): Promise<void>;
-  getClientsByTrainer(trainerId: string): Promise<{ id: string; name: string; email: string; totalSessions: number }[]>;
+  getClientsByTrainer(trainerId: string): Promise<{ id: string; name: string; email: string; totalSessions: number; sessionType: number }[]>;
   getPendingRequests(trainerId: string): Promise<Session[]>;
   updateSessionStatus(id: string, status: string): Promise<Session>;
+  updateUserSessionType(userId: string, sessionType: number): Promise<User>;
+  transferClients(fromTrainerId: string, toTrainerId: string): Promise<void>;
+  getSessionsInWeek(clientId: string, weekStart: Date, weekEnd: Date): Promise<Session[]>;
+  cancelSession(id: string): Promise<void>;
 }
 
 const DEMO_TRAINER_ID = "demo-trainer-001";
@@ -58,6 +62,7 @@ export class MemStorage implements IStorage {
       password: "demo",
       role: "trainer",
       trainerId: null,
+      sessionType: null,
       createdAt: new Date(),
     };
 
@@ -68,6 +73,7 @@ export class MemStorage implements IStorage {
       password: "demo",
       role: "client",
       trainerId: DEMO_TRAINER_ID,
+      sessionType: 3,
       createdAt: new Date(),
     };
 
@@ -142,6 +148,7 @@ export class MemStorage implements IStorage {
       password: insertUser.password,
       role: insertUser.role || "client",
       trainerId: insertUser.trainerId ?? null,
+      sessionType: insertUser.sessionType ?? (insertUser.role === "client" ? 2 : null),
       createdAt: new Date(),
     };
     this.users.set(id, user);
@@ -264,13 +271,11 @@ export class MemStorage implements IStorage {
     }
   }
 
-  async getClientsByTrainer(trainerId: string): Promise<{ id: string; name: string; email: string; totalSessions: number }[]> {
-    // Get all clients assigned to this trainer
+  async getClientsByTrainer(trainerId: string): Promise<{ id: string; name: string; email: string; totalSessions: number; sessionType: number }[]> {
     const assignedClients = Array.from(this.users.values()).filter(
       (u) => u.role === "client" && u.trainerId === trainerId
     );
 
-    // Count sessions for each client
     const sessions = Array.from(this.sessions.values()).filter(
       (s) => s.trainerId === trainerId && s.status === "approved"
     );
@@ -286,7 +291,53 @@ export class MemStorage implements IStorage {
       name: client.name,
       email: client.email,
       totalSessions: clientSessionCounts.get(client.id) || 0,
+      sessionType: client.sessionType ?? 2,
     }));
+  }
+
+  async updateUserSessionType(userId: string, sessionType: number): Promise<User> {
+    const user = this.users.get(userId);
+    if (!user) {
+      throw new Error("User not found");
+    }
+    user.sessionType = sessionType;
+    this.users.set(userId, user);
+    return user;
+  }
+
+  async transferClients(fromTrainerId: string, toTrainerId: string): Promise<void> {
+    for (const [id, user] of this.users.entries()) {
+      if (user.role === "client" && user.trainerId === fromTrainerId) {
+        user.trainerId = toTrainerId;
+        this.users.set(id, user);
+      }
+    }
+    for (const [id, session] of this.sessions.entries()) {
+      if (session.trainerId === fromTrainerId && ["pending", "approved"].includes(session.status)) {
+        const sessionDate = new Date(session.date);
+        if (sessionDate >= new Date()) {
+          session.trainerId = toTrainerId;
+          this.sessions.set(id, session);
+        }
+      }
+    }
+  }
+
+  async getSessionsInWeek(clientId: string, weekStart: Date, weekEnd: Date): Promise<Session[]> {
+    return Array.from(this.sessions.values()).filter((s) => {
+      if (s.clientId !== clientId) return false;
+      if (!["pending", "approved"].includes(s.status)) return false;
+      const sessionDate = new Date(s.date);
+      return sessionDate >= weekStart && sessionDate <= weekEnd;
+    });
+  }
+
+  async cancelSession(id: string): Promise<void> {
+    const session = this.sessions.get(id);
+    if (session) {
+      session.status = "cancelled";
+      this.sessions.set(id, session);
+    }
   }
 }
 
