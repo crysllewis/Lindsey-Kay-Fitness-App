@@ -100,24 +100,29 @@ export class MemStorage implements IStorage {
     });
 
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayDay = today.getDay();
+    const daysUntilMonday = ((1 - todayDay) + 7) % 7 || 1;
+    const daysUntilWednesday = ((3 - todayDay) + 7) % 7 || 3;
+    const daysUntilFriday = ((5 - todayDay) + 7) % 7 || 5;
+
     const sessionDates = [
-      { daysFromNow: 1, hour: 10, status: "approved" },
-      { daysFromNow: 2, hour: 14, status: "pending" },
-      { daysFromNow: 3, hour: 11, status: "approved" },
-      { daysFromNow: 5, hour: 15, status: "approved" },
+      { daysFromNow: daysUntilMonday, hour: 10, status: "approved" },
+      { daysFromNow: daysUntilWednesday, hour: 14, status: "approved" },
+      { daysFromNow: daysUntilFriday, hour: 11, status: "approved" },
     ];
 
     sessionDates.forEach((s, i) => {
       const sessionDate = new Date(today);
       sessionDate.setDate(today.getDate() + s.daysFromNow);
-      sessionDate.setHours(s.hour, 0, 0, 0);
+      const dateStr = sessionDate.toISOString().split("T")[0];
       
       const sessionId = `demo-session-${i}`;
       this.sessions.set(sessionId, {
         id: sessionId,
         trainerId: DEMO_TRAINER_ID,
         clientId: DEMO_CLIENT_ID,
-        date: sessionDate,
+        date: dateStr,
         startHour: s.hour,
         status: s.status,
         createdAt: new Date(),
@@ -226,7 +231,9 @@ export class MemStorage implements IStorage {
   async getSessionsBySlot(trainerId: string, date: Date, startHour: number): Promise<Session[]> {
     const dateStr = date.toISOString().split("T")[0];
     return Array.from(this.sessions.values()).filter((s) => {
-      const sessionDateStr = new Date(s.date).toISOString().split("T")[0];
+      const sessionDateStr = typeof s.date === "string"
+        ? s.date.split("T")[0]
+        : new Date(s.date).toISOString().split("T")[0];
       return (
         s.trainerId === trainerId &&
         sessionDateStr === dateStr &&
@@ -337,11 +344,15 @@ export class MemStorage implements IStorage {
   }
 
   async getSessionsInWeek(clientId: string, weekStart: Date, weekEnd: Date): Promise<Session[]> {
+    const startStr = weekStart.toISOString().split("T")[0];
+    const endStr = weekEnd.toISOString().split("T")[0];
     return Array.from(this.sessions.values()).filter((s) => {
       if (s.clientId !== clientId) return false;
       if (!["pending", "approved"].includes(s.status)) return false;
-      const sessionDate = new Date(s.date);
-      return sessionDate >= weekStart && sessionDate <= weekEnd;
+      const sessionDateStr = typeof s.date === "string"
+        ? s.date.split("T")[0]
+        : new Date(s.date).toISOString().split("T")[0];
+      return sessionDateStr >= startStr && sessionDateStr <= endStr;
     });
   }
 

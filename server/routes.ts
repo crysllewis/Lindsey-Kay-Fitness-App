@@ -534,14 +534,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const status = bookedBy === "trainer" ? "approved" : "approved";
+      const dateStr = sessionDate.toISOString().split("T")[0];
       
       const session = await storage.createSession({
         trainerId,
         clientId,
-        date: sessionDate,
+        date: dateStr,
         startHour,
-      }, status);
+      }, "approved");
 
       res.json(session);
     } catch (error: any) {
