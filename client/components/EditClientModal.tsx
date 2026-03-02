@@ -9,6 +9,7 @@ import {
   Platform,
   ScrollView,
   Alert,
+  TextInput,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -26,6 +27,7 @@ interface Client {
   id: string;
   name: string;
   email: string;
+  sessionType?: number;
 }
 
 interface EditClientModalProps {
@@ -73,6 +75,9 @@ export function EditClientModal({ visible, client, onClose }: EditClientModalPro
   const [selectedSlots, setSelectedSlots] = useState<TimeSlot[]>([]);
   const [initialSlots, setInitialSlots] = useState<TimeSlot[]>([]);
   const [error, setError] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editSessionType, setEditSessionType] = useState<number>(2);
 
   const { data: availabilityData, refetch: refetchAvailability } = useQuery<Availability[]>({
     queryKey: [`/api/trainer/raw-availability/${user?.id}`],
@@ -86,6 +91,14 @@ export function EditClientModal({ visible, client, onClose }: EditClientModalPro
 
   const availability = availabilityData || [];
   const clientSessions = clientSessionsData || [];
+
+  useEffect(() => {
+    if (client) {
+      setEditName(client.name);
+      setEditEmail(client.email);
+      setEditSessionType(client.sessionType || 2);
+    }
+  }, [client]);
 
   useEffect(() => {
     if (clientSessions.length > 0 && availability.length > 0) {
@@ -152,6 +165,23 @@ export function EditClientModal({ visible, client, onClose }: EditClientModalPro
     },
   });
 
+  const updateClientMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("PATCH", `/api/trainer/update-client/${client?.id}`, {
+        name: editName.trim(),
+        email: editEmail.trim(),
+        sessionType: editSessionType,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trainer/clients"] });
+    },
+    onError: (err: Error) => {
+      setError(err.message || "Failed to update client details");
+    },
+  });
+
   const handleSlotPress = (dayOfWeek: number, hour: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     
@@ -213,14 +243,38 @@ export function EditClientModal({ visible, client, onClose }: EditClientModalPro
     },
   });
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setError("");
+    if (!editName.trim()) {
+      setError("Name is required");
+      return;
+    }
+    if (!editEmail.trim()) {
+      setError("Email is required");
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    updateSessionsMutation.mutate();
+    if (hasDetailsChanged) {
+      await updateClientMutation.mutateAsync();
+    }
+    if (hasScheduleChanges) {
+      updateSessionsMutation.mutate();
+    } else {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      queryClient.invalidateQueries({ queryKey: ["/api/trainer/clients"] });
+      handleClose();
+    }
   };
 
-  const hasChanges = JSON.stringify(selectedSlots.sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.hour - b.hour)) !== 
+  const hasDetailsChanged = 
+    editName.trim() !== (client?.name || "") || 
+    editEmail.trim() !== (client?.email || "") || 
+    editSessionType !== (client?.sessionType || 2);
+
+  const hasScheduleChanges = JSON.stringify(selectedSlots.sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.hour - b.hour)) !== 
                      JSON.stringify(initialSlots.sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.hour - b.hour));
+
+  const hasChanges = hasDetailsChanged || hasScheduleChanges;
 
   const addedSlots = selectedSlots.filter(
     (s) => !initialSlots.some((i) => i.dayOfWeek === s.dayOfWeek && i.hour === s.hour)
@@ -259,7 +313,7 @@ export function EditClientModal({ visible, client, onClose }: EditClientModalPro
             <Feather name="x" size={24} color={theme.text} />
           </Pressable>
           <ThemedText type="h3" style={styles.headerTitle}>
-            Edit Schedule
+            Edit Client
           </ThemedText>
           <View style={styles.placeholder} />
         </View>
@@ -269,17 +323,109 @@ export function EditClientModal({ visible, client, onClose }: EditClientModalPro
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          <Card style={styles.clientCard}>
-            <View style={[styles.avatar, { backgroundColor: BrandColors.pink20 }]}>
-              <ThemedText type="h3" style={{ color: BrandColors.hotPink }}>
-                {client.name.charAt(0).toUpperCase()}
+          <Card style={styles.formCard}>
+            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.primary }]}>
+              Client Details
+            </ThemedText>
+
+            <View style={styles.fieldGroup}>
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4 }}>
+                Name
               </ThemedText>
+              <TextInput
+                style={[
+                  styles.textInput,
+                  {
+                    color: theme.text,
+                    backgroundColor: theme.backgroundDefault,
+                    borderColor: theme.border,
+                  },
+                ]}
+                value={editName}
+                onChangeText={setEditName}
+                placeholder="Client name"
+                placeholderTextColor={theme.textSecondary}
+                testID="input-edit-client-name"
+              />
             </View>
-            <View style={styles.clientInfo}>
-              <ThemedText type="h4">{client.name}</ThemedText>
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                {client.email}
+
+            <View style={styles.fieldGroup}>
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4 }}>
+                Email
               </ThemedText>
+              <TextInput
+                style={[
+                  styles.textInput,
+                  {
+                    color: theme.text,
+                    backgroundColor: theme.backgroundDefault,
+                    borderColor: theme.border,
+                  },
+                ]}
+                value={editEmail}
+                onChangeText={setEditEmail}
+                placeholder="Client email"
+                placeholderTextColor={theme.textSecondary}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                testID="input-edit-client-email"
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4 }}>
+                Sessions Per Week
+              </ThemedText>
+              <View style={styles.sessionTypeRow}>
+                <Pressable
+                  style={[
+                    styles.sessionTypeButton,
+                    {
+                      backgroundColor: editSessionType === 2 ? theme.primary : theme.backgroundDefault,
+                      borderColor: editSessionType === 2 ? theme.primary : theme.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    setEditSessionType(2);
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  }}
+                  testID="button-session-type-2x"
+                >
+                  <ThemedText
+                    type="body"
+                    style={{
+                      color: editSessionType === 2 ? BrandColors.creamWhite : theme.text,
+                      fontWeight: "600",
+                    }}
+                  >
+                    2X / week
+                  </ThemedText>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.sessionTypeButton,
+                    {
+                      backgroundColor: editSessionType === 3 ? theme.primary : theme.backgroundDefault,
+                      borderColor: editSessionType === 3 ? theme.primary : theme.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    setEditSessionType(3);
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  }}
+                  testID="button-session-type-3x"
+                >
+                  <ThemedText
+                    type="body"
+                    style={{
+                      color: editSessionType === 3 ? BrandColors.creamWhite : theme.text,
+                      fontWeight: "600",
+                    }}
+                  >
+                    3X / week
+                  </ThemedText>
+                </Pressable>
+              </View>
             </View>
           </Card>
 
@@ -406,10 +552,10 @@ export function EditClientModal({ visible, client, onClose }: EditClientModalPro
             style={[
               styles.submitButton,
               { backgroundColor: hasChanges ? theme.primary : theme.backgroundDefault },
-              (updateSessionsMutation.isPending || addAvailabilityMutation.isPending) && styles.buttonDisabled,
+              (updateSessionsMutation.isPending || addAvailabilityMutation.isPending || updateClientMutation.isPending) && styles.buttonDisabled,
             ]}
             onPress={handleSave}
-            disabled={!hasChanges || updateSessionsMutation.isPending || addAvailabilityMutation.isPending}
+            disabled={!hasChanges || updateSessionsMutation.isPending || addAvailabilityMutation.isPending || updateClientMutation.isPending}
             testID="button-save-client-schedule"
           >
             {updateSessionsMutation.isPending ? (
@@ -470,22 +616,27 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     gap: Spacing.lg,
   },
-  clientCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: Spacing.lg,
-    gap: Spacing.md,
+  fieldGroup: {
+    gap: 2,
   },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  textInput: {
+    height: 48,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.md,
+    fontSize: 16,
+  },
+  sessionTypeRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  sessionTypeButton: {
+    flex: 1,
+    height: 48,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-  },
-  clientInfo: {
-    flex: 1,
-    gap: 4,
   },
   formCard: {
     padding: Spacing.lg,

@@ -269,6 +269,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/trainer/update-client/:clientId", async (req, res) => {
+    try {
+      const { clientId } = req.params;
+      const { name, email, sessionType } = req.body;
+
+      const client = await storage.getUser(clientId);
+      if (!client || client.role !== "client") {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      if (email && email !== client.email) {
+        const existing = await storage.getUserByEmail(email);
+        if (existing && existing.id !== clientId) {
+          return res.status(400).json({ message: "Email already in use by another account" });
+        }
+      }
+
+      const validSessionType = sessionType === 3 ? 3 : sessionType === 2 ? 2 : undefined;
+
+      const updated = await storage.updateClient(clientId, {
+        name: name || undefined,
+        email: email || undefined,
+        sessionType: validSessionType,
+      });
+
+      res.json({ id: updated.id, name: updated.name, email: updated.email, sessionType: updated.sessionType });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   // Get all clients (for trainer to add to sessions)
   app.get("/api/clients", async (req, res) => {
     try {

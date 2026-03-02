@@ -31,6 +31,7 @@ export interface IStorage {
   getPendingRequests(trainerId: string): Promise<Session[]>;
   updateSessionStatus(id: string, status: string): Promise<Session>;
   updateUserSessionType(userId: string, sessionType: number): Promise<User>;
+  updateClient(clientId: string, data: { name?: string; email?: string; sessionType?: number }): Promise<User>;
   transferClients(fromTrainerId: string, toTrainerId: string): Promise<void>;
   getSessionsInWeek(clientId: string, weekStart: Date, weekEnd: Date): Promise<Session[]>;
   cancelSession(id: string): Promise<void>;
@@ -302,6 +303,18 @@ export class MemStorage implements IStorage {
     }
     user.sessionType = sessionType;
     this.users.set(userId, user);
+    return user;
+  }
+
+  async updateClient(clientId: string, data: { name?: string; email?: string; sessionType?: number }): Promise<User> {
+    const user = this.users.get(clientId);
+    if (!user) {
+      throw new Error("User not found");
+    }
+    if (data.name !== undefined) user.name = data.name;
+    if (data.email !== undefined) user.email = data.email;
+    if (data.sessionType !== undefined) user.sessionType = data.sessionType;
+    this.users.set(clientId, user);
     return user;
   }
 

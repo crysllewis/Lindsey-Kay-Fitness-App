@@ -52,7 +52,7 @@ Preferred communication style: Simple, everyday language.
 client/           # React Native/Expo frontend
   components/     # Reusable UI components
     CreateClientModal.tsx    # Trainer creates client with 2X/3X toggle + schedule
-    EditClientModal.tsx      # Trainer edits client recurring schedule
+    EditClientModal.tsx      # Trainer edits client name, email, session type + recurring schedule
     TransferClientsModal.tsx # Trainer transfers all clients to another trainer
     ChangeTrainerModal.tsx   # Client changes their trainer
   screens/        # Screen components
@@ -86,8 +86,8 @@ shared/           # Shared code between client/server
 - GET `/api/trainer/schedule/:trainerId` - Schedule with booked clients
 - GET `/api/trainer/clients/:trainerId` - Clients with sessionType badge
 - POST `/api/trainer/create-client` - Create client with sessionType + scheduled slots
+- PATCH `/api/trainer/update-client/:clientId` - Update client name, email, sessionType
 - POST `/api/trainer/transfer-clients` - Transfer all clients to another trainer
-- GET `/api/trainer/requests/:trainerId` - Pending requests
 
 ### Client
 - GET `/api/client/sessions/:clientId` - Client sessions
