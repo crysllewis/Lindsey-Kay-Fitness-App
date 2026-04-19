@@ -411,7 +411,7 @@ export default function TrainerScheduleScreen() {
                     fontWeight: "700",
                   }}
                 >
-                  {selectedSlot?.slot.clients.length || 0}/{selectedSlot?.slot.maxClients || 4} Clients
+                  {selectedSlot?.slot.clients.length || 0}/{selectedSlot?.slot.maxClients || 5} Clients
                 </ThemedText>
               </View>
             </View>

@@ -501,7 +501,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dayOfWeek,
         startHour,
         endHour,
-        maxClients: maxClients || 4,
+        maxClients: maxClients || 5,
       });
 
       res.json(availability);

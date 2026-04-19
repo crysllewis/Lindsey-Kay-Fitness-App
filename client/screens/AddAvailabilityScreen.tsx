@@ -53,7 +53,7 @@ export default function AddAvailabilityScreen() {
   const [selectedDays, setSelectedDays] = useState<number[]>([]);
   const [startHour, setStartHour] = useState(8);
   const [endHour, setEndHour] = useState(17);
-  const [maxClients, setMaxClients] = useState(4);
+  const [maxClients, setMaxClients] = useState(5);
 
   const createMutation = useMutation({
     mutationFn: async () => {

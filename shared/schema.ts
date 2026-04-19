@@ -24,7 +24,7 @@ export const availability = pgTable("availability", {
   dayOfWeek: integer("day_of_week").notNull(),
   startHour: integer("start_hour").notNull(),
   endHour: integer("end_hour").notNull(),
-  maxClients: integer("max_clients").notNull().default(4),
+  maxClients: integer("max_clients").notNull().default(5),
   isActive: boolean("is_active").notNull().default(true),
 });
 

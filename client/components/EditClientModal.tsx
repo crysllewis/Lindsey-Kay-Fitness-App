@@ -145,7 +145,7 @@ export function EditClientModal({ visible, client, onClose }: EditClientModalPro
         dayOfWeek,
         startHour: hour,
         endHour: hour + 1,
-        maxClients: 4,
+        maxClients: 5,
       });
       return response.json();
     },

@@ -108,7 +108,7 @@ export function CreateClientModal({ visible, onClose }: CreateClientModalProps) 
         dayOfWeek,
         startHour: hour,
         endHour: hour + 1,
-        maxClients: 4,
+        maxClients: 5,
       });
       return response.json();
     },

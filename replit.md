@@ -2,7 +2,7 @@
 
 ## Overview
 
-A fitness class scheduling application for trainers and clients. Trainers create client accounts with a Session Type (2X or 3X per week), set their weekly availability (max 4 clients per hour slot), and assign scheduled days/times. Clients can cancel and reschedule within the same Sunday–Saturday week (auto-approved) and only see their designated trainer's schedule. Features a bold, dark aesthetic with hot pink (#f300d5) accents on deep black (#0d0207).
+A fitness class scheduling application for trainers and clients. Trainers create client accounts with a Session Type (2X or 3X per week), set their weekly availability (max 5 clients per hour slot), and assign scheduled days/times. Clients can cancel and reschedule within the same Sunday–Saturday week (auto-approved) and can browse and book with any trainer — their assigned trainer is their default/home coach but does not restrict where they train. Features a bold, dark aesthetic with hot pink (#f300d5) accents on deep black (#0d0207).
 
 **Design System Reference**: https://lindsey-kay-fitness.replit.app/design-system
 
@@ -31,16 +31,16 @@ Preferred communication style: Simple, everyday language.
 
 ### Data Models
 - **Users**: Trainers and clients with role-based access, `sessionType` (2 or 3) for clients
-- **Availability**: Weekly recurring time slots set by trainers (day of week + hour range + max 4 clients)
+- **Availability**: Weekly recurring time slots set by trainers (day of week + hour range + max 5 clients)
 - **Sessions**: Individual bookings linking clients to specific trainer time slots, all auto-approved
 
 ### Key Workflow Rules
 - **Week Definition**: Sunday through Saturday
 - **Session Types**: 2X clients = max 2 sessions/week, 3X clients = max 3 sessions/week
 - **Client Booking**: Clients cancel + reschedule within same defined week, auto-approved
-- **Client Visibility**: Clients only see their designated trainer's available schedule
+- **Client Visibility**: Clients can browse and book any trainer's available slots; their assigned trainer is their default/home coach (used for onboarding, recurring schedules, and trainer-initiated edits) but is not a lock. The 2X/3X weekly cap counts combined sessions across all trainers.
 - **Trainer Transfer**: Trainers can transfer ALL their clients to another trainer (Profile > Trainer Settings)
-- **Slot Capacity**: Max 4 clients per hour slot, checked against approved sessions
+- **Slot Capacity**: Max 5 clients per hour slot, checked against approved sessions
 
 ### Authentication
 - Simple email/password authentication stored in AsyncStorage on client

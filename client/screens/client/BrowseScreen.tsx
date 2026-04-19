@@ -170,10 +170,9 @@ export default function BrowseScreen() {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
 
   const { data: slotsData, refetch, isLoading } = useQuery<AvailableSlot[]>({
-    queryKey: ["/api/availability", user?.trainerId, user?.id],
+    queryKey: ["/api/availability", user?.id],
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (user?.trainerId) params.set("trainerId", user.trainerId);
       if (user?.id) params.set("clientId", user.id);
       const url = `/api/availability?${params.toString()}`;
       const res = await fetch(new URL(url, (await import("@/lib/query-client")).getApiUrl()).toString());

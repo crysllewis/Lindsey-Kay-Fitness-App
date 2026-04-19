@@ -93,7 +93,7 @@ export class MemStorage implements IStorage {
           dayOfWeek: day,
           startHour: hour,
           endHour: hour + 1,
-          maxClients: 4,
+          maxClients: 5,
           isActive: true,
         });
       });
@@ -203,7 +203,7 @@ export class MemStorage implements IStorage {
     const avail: Availability = {
       ...insertAvailability,
       id,
-      maxClients: insertAvailability.maxClients || 4,
+      maxClients: insertAvailability.maxClients || 5,
       isActive: true,
     };
     this.availability.set(id, avail);

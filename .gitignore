@@ -41,3 +41,9 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Replit / system-generated
+.config/
+.local/
+Untitled
+
